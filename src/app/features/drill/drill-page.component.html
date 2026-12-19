@@ -12,7 +12,24 @@
 } @else if (view() === 'dashboard') {
 	<div class="drill-page">
 		<header class="page-header">
-			<h1>Drill</h1>
+			<div class="title-row">
+				<h1>Drill</h1>
+				<a
+					class="guide-link"
+					routerLink="/home"
+					fragment="how-it-works"
+					title="How a drill works"
+					aria-label="How a drill works"
+				>
+					<!-- Boxicons v3.0.8 - https://boxicons.com -->
+					<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+						<path d="M11 11h2v6h-2zm0-4h2v2h-2z" />
+						<path
+							d="M12 22c5.51 0 10-4.49 10-10S17.51 2 12 2 2 6.49 2 12s4.49 10 10 10m0-18c4.41 0 8 3.59 8 8s-3.59 8-8 8-8-3.59-8-8 3.59-8 8-8"
+						/>
+					</svg>
+				</a>
+			</div>
 			<button type="button" class="primary" [disabled]="!hasLines()" (click)="openNew()">New drill</button>
 		</header>
 
@@ -111,8 +128,9 @@
 								<div class="completed-info">
 									<span class="name">{{ drill.group?.collection?.name ?? 'Collection not found' }}</span>
 									<span class="meta">
-										{{ drill.entriesLabel }} &middot; {{ linesLabel(drill.lines.length) }} &middot;
-										{{ formatTime(drill.record.ms) }}
+										<span>{{ drill.entriesLabel }}</span> &middot;
+										<span>{{ linesLabel(drill.lines.length) }}</span> &middot;
+										<span>{{ formatTime(drill.record.ms) }}</span>
 									</span>
 								</div>
 								<span class="date">{{ formatDate(drill.record.completedAt ?? drill.record.playedAt) }}</span>
@@ -127,7 +145,7 @@
 		}
 	</div>
 } @else if (view() === 'new') {
-	<div class="drill-page">
+	<div class="drill-page wide">
 		<header class="page-header">
 			<div class="title-row">
 				<button type="button" class="icon-btn" title="Back" aria-label="Back" (click)="backToDashboard()">
@@ -159,7 +177,7 @@
 		}
 	</div>
 } @else if (view() === 'collection') {
-	<div class="drill-page">
+	<div class="drill-page wide collection-view">
 		@if (chosenGroup(); as group) {
 			<header class="page-header">
 				<div class="title-row">

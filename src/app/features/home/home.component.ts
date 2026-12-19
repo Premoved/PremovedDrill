@@ -1,3 +1,4 @@
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
 	afterNextRender,
 	ChangeDetectionStrategy,
@@ -88,10 +89,11 @@ export class HomeComponent {
 	}
 
 	private openRequestedSection(): void {
-		const id = this.route.snapshot.fragment;
-		if (id) {
-			this.goTo(id);
-		}
+		this.route.fragment.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((id) => {
+			if (id) {
+				this.goTo(id);
+			}
+		});
 	}
 
 	goTo(id: string): void {

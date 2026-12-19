@@ -11,7 +11,7 @@ import {
 	untracked,
 	viewChild,
 } from '@angular/core';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { map } from 'rxjs';
 import { TabsStore } from '../../core/tabs/tabs.store';
@@ -68,7 +68,7 @@ const SAVE_EVERY_MS = 15_000;
 @Component({
 	selector: 'app-drill-page',
 	standalone: true,
-	imports: [CollectionIconComponent, SignedOutNoticeComponent, DrillBitLogoComponent],
+	imports: [CollectionIconComponent, SignedOutNoticeComponent, DrillBitLogoComponent, RouterLink],
 	templateUrl: './drill-page.component.html',
 	styleUrl: './drill-page.component.scss',
 	changeDetection: ChangeDetectionStrategy.OnPush,
