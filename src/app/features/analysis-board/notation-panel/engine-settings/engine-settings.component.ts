@@ -4,7 +4,6 @@ import { ENGINE_CATALOGUE } from '../../../../core/engine/engine-catalogue';
 import { AgentBridgeService } from '../../../../core/agent/agent-bridge.service';
 import { EngineStore } from '../../state/engine.store';
 
-// A slider whose stops are a list rather than a range.
 interface StepSlider {
 	readonly index: number;
 	readonly max: number;
@@ -25,7 +24,6 @@ export class EngineSettingsComponent {
 
 	private readonly bridge = inject(AgentBridgeService);
 
-	// The desktop app lists the engines on this computer, as PremovedPrep App does; the website its own.
 	readonly options = computed(() => {
 		const local = this.bridge.embedded() ? this.bridge.engines() : [];
 		if (local.length > 0) {
@@ -104,8 +102,7 @@ export class EngineSettingsComponent {
 		this.engine.updateSettings({ hashMb: this.hashSteps()[readSlider(event)] });
 	}
 
-	// Board-local only, deliberately not saved as the default: a second board is meant to be
-	// able to run a different engine.
+	// Not saved as default: a second board may run a different engine.
 	onEngine(event: Event): void {
 		const value = (event.target as HTMLSelectElement).value;
 		if (value.startsWith('local:')) {

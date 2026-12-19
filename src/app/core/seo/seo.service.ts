@@ -8,7 +8,6 @@ const ORIGIN = 'https://drill.premoved.com';
 
 const FALLBACK_DESCRIPTION = 'Learn your PremovedPrep repertoire by simple repetition.';
 
-// The SPA shell sets index.html's title and canonical link once; this keeps them in step with the route.
 @Injectable({ providedIn: 'root' })
 export class SeoService {
 	private readonly router = inject(Router);
@@ -27,7 +26,6 @@ export class SeoService {
 		});
 	}
 
-	/** Overrides the server-rendered tags after Angular hydrates; the next navigation resets them. */
 	describe(pageTitle: string, description: string, canonicalPath?: string): void {
 		this.apply(pageTitle, description, canonicalPath);
 	}
@@ -43,7 +41,7 @@ export class SeoService {
 		this.meta.updateTag({ name: 'twitter:title', content: full });
 		this.meta.updateTag({ name: 'twitter:description', content: text });
 
-		// Query params dropped on purpose: e.g. ?color=b is a toggle on the same page, not a new one.
+		// Query params dropped: ?color=b toggles the same page.
 		const canonical = ORIGIN + (canonicalPath ?? this.router.url.split('?')[0].split('#')[0]);
 		this.meta.updateTag({ property: 'og:url', content: canonical });
 
@@ -56,7 +54,6 @@ export class SeoService {
 		link.setAttribute('href', canonical);
 	}
 
-	/** The innermost activated route, which is the one whose data describes the page. */
 	private deepest(): ActivatedRoute {
 		let route = this.route;
 		while (route.firstChild) {

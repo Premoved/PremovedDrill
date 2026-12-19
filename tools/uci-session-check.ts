@@ -1,4 +1,4 @@
-// Simulates engine freezes and timeouts to test how the UCI session recovers. Run by `npm run check:uci`.
+// Simulates engine freezes and timeouts for the UCI session (npm run check:uci).
 import { Timers, UciSession } from '../src/app/core/engine/uci-session';
 
 // Manual type declaration for Node's process to avoid installing @types/node.

@@ -15,7 +15,6 @@ const TABS: readonly { readonly id: ResourceTab; readonly label: string }[] = [
 	{ id: 'engines', label: 'Engines' },
 ];
 
-// The tab last open, so coming back to the page lands where you were.
 function savedTab(): ResourceTab {
 	try {
 		const saved = localStorage.getItem(TAB_KEY);
@@ -48,7 +47,6 @@ export class AgentPageComponent {
 	}
 
 	readonly busy = signal<string | null>(null);
-	// Shown in the open tab, above the buttons that led to it.
 	readonly failure = signal<string | null>(null);
 
 	readonly tabs = TABS;
@@ -96,8 +94,7 @@ export class AgentPageComponent {
 		this.selection.setDefaultEngine(engine.id);
 	}
 
-	// Always refreshes after the call: choosing a folder creates directories, choosing an engine
-	// interrogates a process, and neither response is the whole picture on its own.
+	// Always refreshes: neither a folder nor an engine response is the whole picture.
 	private async run(method: string, tag: string, params: Record<string, unknown> = {}): Promise<unknown> {
 		if (this.busy() !== null) {
 			return undefined;

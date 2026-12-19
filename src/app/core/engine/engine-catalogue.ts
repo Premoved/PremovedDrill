@@ -7,7 +7,7 @@ export interface EngineDefinition {
 	readonly shortLabel: string;
 	readonly worker: string | null;
 	readonly threads: boolean;
-	/** True for pthreads builds: they allocate a SharedArrayBuffer, so the page must be cross-origin isolated. */
+	/** pthreads builds allocate a SharedArrayBuffer, so the page must be cross-origin isolated. */
 	readonly requiresIsolation: boolean;
 	readonly maxHashMb: number;
 	readonly downloadMb: number;

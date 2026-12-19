@@ -1,7 +1,6 @@
 import { Chess } from 'chess.js';
 
-// Port of the backend's PgnTree: one parser, used both by the repertoire linker and the Advanced
-// Report's book, so a game cannot attach to one and not the other over a parsing difference.
+// Same parser for the linker and the report's book, so a game attaches to both or neither.
 export interface PgnTreeNode {
 	readonly parent: PgnTreeNode | null;
 	readonly uci: string | null;
@@ -12,7 +11,6 @@ export interface PgnTreeNode {
 	readonly children: PgnTreeNode[];
 }
 
-// Ceiling on how much of one document is read, counted in nodes.
 const MAX_NODES = 20_000;
 
 export const STANDARD_EPD = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq -';
@@ -45,13 +43,11 @@ export function parsePgnTree(pgn: string | null, startFen: string | null): PgnTr
 		}
 
 		if (token === '(') {
-			// A variation replaces the move just played, so it hangs off that move's parent.
 			branchPoints.push(node);
 			node = node.parent ?? root;
 			continue;
 		}
 		if (token === ')') {
-			// An unbalanced ')' is a broken file, not a reason to throw.
 			node = branchPoints.pop() ?? root;
 			continue;
 		}
@@ -149,8 +145,7 @@ export function cleanSan(token: string): string {
 	return san.replace(/^\d+\.{1,3}/, '');
 }
 
-// UCI (from+to) is the join key: two writers spell the same move differently ("0-0" vs "O-O",
-// "exd5" vs "ed"), but from-square plus to-square agree. SAN is kept because it draws better.
+// UCI is the join key: writers spell moves differently ("0-0"/"O-O"); SAN draws better.
 export function tryMove(board: Chess, san: string): { uci: string; san: string } | null {
 	try {
 		const move = board.move(san);
@@ -175,7 +170,7 @@ interface ChessInternals {
 
 const PLAIN_SAN = /^([NBRQK])?([a-h])?([1-8])?(x)?([a-h][1-8])(?:=?([NBRQ]))?[+#]?$/;
 
-// board.move(san) is the slow part; anything but a plain, unambiguous SAN goes to tryMove.
+// board.move(san) is slow; anything but a plain SAN goes to tryMove.
 function quickMove(board: Chess, san: string): { uci: string; san: string } | null {
 	const parts = PLAIN_SAN.exec(san);
 	const chess = board as unknown as ChessInternals;

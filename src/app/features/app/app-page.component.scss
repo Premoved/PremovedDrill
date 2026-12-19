@@ -92,7 +92,7 @@ h1 {
 	color: var(--accent-blue);
 }
 
-// The grid's columns set the width: with padding counted in, a build never spills into the next one.
+// The grid's columns set the width, padding included, so a build never spills over.
 .build {
 	flex-direction: column;
 	gap: 0.15rem;

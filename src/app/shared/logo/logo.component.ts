@@ -1,8 +1,6 @@
 import { Component } from '@angular/core';
 
-// The PremovedDrill logo: rook, knight and bishop with a smooth helix (a twist drill) between levels.
-// Drawn from the final Drill logo (Claude outputs/logo-uri-referinta/final/drill-light.svg):
-// pieces in --logo-base-color, the helix body in --logo-accent-color, as in PremovedPrep's logo.
+// Rook, knight and bishop with a smooth helix (a twist drill) between levels.
 @Component({
 	selector: 'app-logo',
 	template: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="137.4946 182.1257 150.5185 162.9171" aria-hidden="true">

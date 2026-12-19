@@ -17,7 +17,6 @@
 	<ng-container [ngTemplateOutlet]="engineSection"></ng-container>
 }
 
-<!-- A single view (the notation) needs no tab: the panel starts with the game header. -->
 <div class="tab-row" [class.single]="tabs().length === 1">
 	<div #tabStrip class="tab-strip" role="tablist" aria-label="Notation panel views">
 		@for (tab of tabs().length > 1 ? tabs() : []; track tab.id) {
