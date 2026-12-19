@@ -831,3 +831,27 @@ button:disabled {
 	font-weight: 600;
 	color: var(--text-strong);
 }
+
+.intro {
+	display: flex;
+	gap: 1.1rem;
+	align-items: flex-start;
+}
+
+.intro .mark {
+	width: 3.75rem;
+	height: 3.75rem;
+	flex-shrink: 0;
+}
+
+.intro h1 {
+	margin: 0;
+}
+
+.intro .lead {
+	margin: 0.35rem 0 0;
+	max-width: 34rem;
+	font-size: 0.9rem;
+	line-height: 1.6;
+	color: var(--text-muted);
+}

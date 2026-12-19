@@ -32,6 +32,7 @@ import { dateLabel, durationLabel, lastPlayedAt } from '../../core/drill/drill-s
 import { RepertoireGroup, RepertoireLinesService } from '../../core/drill/repertoire-lines.service';
 import { AgentBridgeService } from '../../core/agent/agent-bridge.service';
 import { CollectionIconComponent } from '../collections/collection-icon.component';
+import { DrillBitLogoComponent } from '../../shared/logo/drill-bit-logo.component';
 import { SignedOutNoticeComponent } from '../../shared/signed-out/signed-out-notice.component';
 
 type View = 'dashboard' | 'new' | 'collection' | 'play' | 'done';
@@ -67,7 +68,7 @@ const SAVE_EVERY_MS = 15_000;
 @Component({
 	selector: 'app-drill-page',
 	standalone: true,
-	imports: [CollectionIconComponent, SignedOutNoticeComponent],
+	imports: [CollectionIconComponent, SignedOutNoticeComponent, DrillBitLogoComponent],
 	templateUrl: './drill-page.component.html',
 	styleUrl: './drill-page.component.scss',
 	changeDetection: ChangeDetectionStrategy.OnPush,

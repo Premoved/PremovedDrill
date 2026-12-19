@@ -137,10 +137,15 @@ export class RepertoireLinesService {
 		if (this.session.currentUser() === null) {
 			return [];
 		}
-		const collections = await firstValueFrom(this.api.list('REPERTOIRE'));
-		return [...collections]
-			.filter((collection) => collection.color !== null)
-			.sort((a, b) => (a.color === b.color ? a.sortOrder - b.sortOrder : a.color === 'w' ? -1 : 1));
+		const [white, black] = await Promise.all([
+			firstValueFrom(this.api.list('REPERTOIRE', 'w')),
+			firstValueFrom(this.api.list('REPERTOIRE', 'b')),
+		]);
+		const bySortOrder = (a: CollectionSummary, b: CollectionSummary) => a.sortOrder - b.sortOrder;
+		return [
+			...white.map((collection) => ({ ...collection, color: 'w' as const })).sort(bySortOrder),
+			...black.map((collection) => ({ ...collection, color: 'b' as const })).sort(bySortOrder),
+		];
 	}
 
 	private async cloudGroup(collection: CollectionSummary): Promise<RepertoireGroup> {

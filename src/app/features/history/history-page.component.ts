@@ -18,6 +18,7 @@ import {
 import { RepertoireColor } from '../../core/models/collection.model';
 import { AgentBridgeService } from '../../core/agent/agent-bridge.service';
 import { CollectionIconComponent } from '../collections/collection-icon.component';
+import { DrillHistoryLogoComponent } from '../../shared/logo/drill-history-logo.component';
 import { SignedOutNoticeComponent } from '../../shared/signed-out/signed-out-notice.component';
 import { DrillBitLogoComponent } from '../../shared/logo/drill-bit-logo.component';
 
@@ -31,7 +32,7 @@ export interface CollectionHistory {
 @Component({
 	selector: 'app-history-page',
 	standalone: true,
-	imports: [CollectionIconComponent, SignedOutNoticeComponent, DrillBitLogoComponent],
+	imports: [CollectionIconComponent, SignedOutNoticeComponent, DrillHistoryLogoComponent, DrillBitLogoComponent],
 	templateUrl: './history-page.component.html',
 	styleUrl: './history-page.component.scss',
 	changeDetection: ChangeDetectionStrategy.OnPush,

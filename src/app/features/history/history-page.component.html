@@ -1,18 +1,28 @@
 <div class="history-page">
-	<header class="page-header">
-		<h1>History</h1>
-	</header>
+	@if (!canDrill()) {
+		<header class="intro">
+			<app-drill-history-logo class="mark"></app-drill-history-logo>
+			<div>
+				<h1>History</h1>
+				<p class="lead">Keep track of your drilled collections.</p>
+			</div>
+		</header>
+	} @else {
+		<header class="page-header">
+			<h1>History</h1>
+		</header>
 
-	<div class="cards">
-		<div class="card">
-			<span class="figure">{{ canDrill() ? formatTime(totalMs()) : '–' }}</span>
-			<span class="label">time spent drilling</span>
+		<div class="cards">
+			<div class="card">
+				<span class="figure">{{ canDrill() ? formatTime(totalMs()) : '–' }}</span>
+				<span class="label">time spent drilling</span>
+			</div>
+			<div class="card">
+				<span class="figure">{{ canDrill() && overall() !== null ? percent(overall()!) : '–' }}</span>
+				<span class="label">of your repertoire drilled</span>
+			</div>
 		</div>
-		<div class="card">
-			<span class="figure">{{ canDrill() && overall() !== null ? percent(overall()!) : '–' }}</span>
-			<span class="label">of your repertoire drilled</span>
-		</div>
-	</div>
+	}
 
 	@if (!canDrill()) {
 		<app-signed-out-notice />
