@@ -1,0 +1,523 @@
+.settings-page {
+	max-width: 78rem;
+	margin: 0 auto;
+	padding: 1.75rem 2rem 4rem;
+	box-sizing: border-box;
+}
+
+.section {
+	margin-bottom: 1.75rem;
+}
+
+#account {
+	scroll-margin-top: 1.75rem;
+}
+
+#preferences {
+	scroll-margin-top: 1.5rem;
+}
+
+.section-title {
+	display: flex;
+	align-items: center;
+	gap: 0.55rem;
+	height: 1.7rem;
+	margin: 0 0 1rem;
+	font-size: 1.1rem;
+	line-height: 1.7rem;
+	color: var(--text-strong);
+}
+
+.section-icon {
+	width: 1.25rem;
+	height: 1.25rem;
+	flex-shrink: 0;
+	color: var(--accent-blue);
+}
+
+.account-line {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 1rem 3rem;
+}
+
+.account-field {
+	display: flex;
+	flex-direction: column;
+	gap: 0.15rem;
+	min-width: 0;
+}
+
+.field-label {
+	font-size: 0.72rem;
+	text-transform: uppercase;
+	letter-spacing: 0.05em;
+	color: var(--text-muted);
+}
+
+.field-value {
+	display: flex;
+	align-items: center;
+	gap: 0.5rem;
+	font-size: 0.95rem;
+	color: var(--text-main);
+	min-height: 1.8rem;
+}
+
+.account-rule {
+	flex: 0 0 1px;
+	align-self: stretch;
+	background: var(--bg-border);
+}
+
+.link-btn {
+	border: none;
+	background: none;
+	padding: 0;
+	font-family: inherit;
+	font-size: 0.78rem;
+	color: var(--accent-blue);
+	cursor: default;
+
+	&:hover {
+		text-decoration: underline;
+	}
+}
+
+.empty {
+	margin: 0;
+	color: var(--text-muted);
+	font-size: 0.9rem;
+	line-height: 1.55;
+
+	a {
+		color: var(--accent-blue);
+	}
+}
+
+.storage-figures {
+	font-variant-numeric: tabular-nums;
+
+	&.high {
+		color: var(--accent-orange);
+	}
+
+	&.full {
+		color: var(--accent-red);
+	}
+}
+
+.field-note {
+	max-width: 34ch;
+	color: var(--text-muted);
+	font-size: 0.75rem;
+	line-height: 1.45;
+}
+
+.field-note a {
+	color: var(--accent-blue);
+}
+
+.prefs-grid {
+	--title-block: 2.7rem;
+	--panel-pad: 1.25rem;
+
+	display: grid;
+	grid-template-columns: minmax(0, 26rem) minmax(0, 1fr);
+	gap: 2.5rem;
+	align-items: start;
+}
+
+.board-column {
+	position: sticky;
+	top: 1.5rem;
+	min-width: 0;
+}
+
+.board-stack {
+	width: 100%;
+	max-width: min(26rem, calc(100vh - 11rem));
+	margin: 0 auto;
+	display: flex;
+	flex-direction: column;
+	gap: 0.85rem;
+}
+
+.board-caption {
+	margin: 0;
+	font-size: 0.78rem;
+	color: var(--text-muted);
+	line-height: 1.5;
+}
+
+.board-actions {
+	display: flex;
+	gap: 0.6rem;
+
+	> * {
+		flex: 1 1 0;
+		min-width: 0;
+	}
+}
+
+.controls-column {
+	min-width: 0;
+	padding-top: calc(var(--title-block) - var(--panel-pad));
+}
+
+.controls-panel {
+	background: var(--bg-elevated);
+	border: 1px solid var(--bg-border);
+	border-radius: 10px;
+	padding: var(--panel-pad);
+	display: flex;
+	flex-direction: column;
+	gap: 1.6rem;
+}
+
+@media (max-width: 64rem) {
+	.prefs-grid {
+		grid-template-columns: minmax(0, 1fr);
+		gap: 1.5rem;
+	}
+
+	.board-column {
+		position: static;
+	}
+
+	.board-stack {
+		max-width: 26rem;
+	}
+
+	.controls-column {
+		padding-top: 0;
+	}
+}
+
+.group-title {
+	margin: 0 0 0.25rem;
+	font-size: 0.95rem;
+	color: var(--text-main);
+}
+
+.group-source {
+	font-weight: 400;
+	font-size: 0.78rem;
+	color: var(--text-muted);
+}
+
+.group-hint {
+	margin: 0 0 0.7rem;
+	font-size: 0.8rem;
+	color: var(--text-muted);
+	line-height: 1.5;
+
+	code {
+		font-size: 0.78rem;
+		padding: 0.05rem 0.3rem;
+		border-radius: 4px;
+		background: var(--bg-hover);
+		border: 1px solid var(--bg-border);
+	}
+}
+
+.segmented {
+	display: inline-flex;
+	border: 1px solid var(--bg-border);
+	border-radius: 8px;
+	overflow: hidden;
+}
+
+.segment {
+	padding: 0.4rem 1rem;
+	border: none;
+	background: none;
+	color: var(--text-muted);
+	font-family: inherit;
+	font-size: 0.82rem;
+	cursor: default;
+	transition:
+		background 0.15s ease,
+		color 0.15s ease;
+
+	& + .segment {
+		border-left: 1px solid var(--bg-border);
+	}
+
+	&:hover {
+		background: var(--bg-hover);
+		color: var(--text-main);
+	}
+
+	&.selected {
+		background: var(--accent-fill);
+		color: #ffffff;
+	}
+}
+
+.swatches {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(5.5rem, 1fr));
+	gap: 0.5rem;
+}
+
+.swatch {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 0.3rem;
+	padding: 0.4rem;
+	border-radius: 8px;
+	border: 1px solid var(--bg-border);
+	background: none;
+	color: var(--text-muted);
+	font-family: inherit;
+	cursor: default;
+	transition:
+		border-color 0.15s ease,
+		color 0.15s ease;
+
+	&:hover {
+		color: var(--text-main);
+	}
+
+	&.selected {
+		border-color: var(--accent-blue);
+		color: var(--accent-blue);
+	}
+}
+
+.swatch-art {
+	display: flex;
+	width: 100%;
+	height: 1.9rem;
+	border-radius: 4px;
+	overflow: hidden;
+}
+
+.swatch-half {
+	flex: 1;
+}
+
+// A white and a black knight from the set, on a light and a dark square of the chosen board.
+.piece-art {
+	.swatch-half {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+
+		&:first-child {
+			background: var(--board-light);
+		}
+
+		&:last-child {
+			background: var(--board-dark);
+		}
+	}
+
+	img {
+		width: 1.7rem;
+		height: 1.7rem;
+	}
+}
+
+// A whole board, cropped to its top-left corner so the squares read at this size.
+.swatch-texture {
+	background-size: 200% auto;
+	background-position: 0 0;
+}
+
+.theme-art {
+	align-items: center;
+	padding: 0.3rem;
+	box-sizing: border-box;
+	box-shadow: inset 0 0 0 1px var(--bg-border);
+}
+
+.theme-art-panel {
+	display: flex;
+	flex-direction: column;
+	justify-content: center;
+	gap: 0.22rem;
+	width: 100%;
+	height: 100%;
+	padding: 0 0.4rem;
+	box-sizing: border-box;
+	border-radius: 3px;
+}
+
+.theme-art-line {
+	display: block;
+	width: 80%;
+	height: 3px;
+	border-radius: 2px;
+
+	&.short {
+		width: 45%;
+	}
+}
+
+.swatch-name {
+	font-size: 0.72rem;
+}
+
+.arrow-option {
+	margin-top: 0.85rem;
+
+	.arrow-label {
+		margin: 0 0 0.4rem;
+	}
+}
+
+.arrow-rows {
+	display: flex;
+	flex-direction: column;
+	gap: 0.85rem;
+}
+
+.arrow-row {
+	display: flex;
+	flex-direction: column;
+	gap: 0.4rem;
+}
+
+.arrow-label {
+	display: flex;
+	align-items: center;
+	gap: 0.45rem;
+	font-size: 0.82rem;
+	color: var(--text-muted);
+
+	strong {
+		color: var(--text-main);
+		font-weight: 600;
+	}
+}
+
+.arrow-dot {
+	width: 0.85rem;
+	height: 0.85rem;
+	border-radius: 50%;
+	flex-shrink: 0;
+}
+
+.palette {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.3rem;
+	padding-left: 1.3rem;
+}
+
+.palette-dot {
+	width: 1.05rem;
+	height: 1.05rem;
+	border-radius: 50%;
+	border: 1px solid var(--bg-border);
+	padding: 0;
+	cursor: default;
+	transition: box-shadow 0.15s ease;
+
+	&:hover {
+		box-shadow: 0 0 0 2px var(--bg-hover);
+	}
+
+	&.selected {
+		box-shadow:
+			0 0 0 2px var(--bg-elevated),
+			0 0 0 4px var(--accent-blue);
+	}
+}
+
+.primary-btn {
+	padding: 0.5rem 1.1rem;
+	border-radius: 8px;
+	border: 1px solid var(--accent-fill);
+	background: var(--accent-fill);
+	color: #ffffff;
+	font-family: inherit;
+	font-size: 0.85rem;
+	font-weight: 600;
+	cursor: default;
+
+	&:hover:not(:disabled) {
+		filter: brightness(1.08);
+	}
+
+	&:disabled {
+		opacity: 0.45;
+	}
+}
+
+.ghost-btn {
+	padding: 0.5rem 0.9rem;
+	border-radius: 8px;
+	border: 1px solid var(--bg-border);
+	background: none;
+	color: var(--text-muted);
+	font-family: inherit;
+	font-size: 0.85rem;
+	cursor: default;
+
+	&:hover:not(:disabled) {
+		background: var(--bg-hover);
+		color: var(--text-main);
+	}
+
+	&:disabled {
+		opacity: 0.45;
+	}
+}
+
+:host-context(.shell.mobile) {
+	.settings-page {
+		padding: 1.25rem 0.9rem 3rem;
+	}
+
+	.board-stack {
+		max-width: none;
+	}
+
+	.controls-column .board-actions {
+		margin-top: 1rem;
+	}
+}
+
+.account-close {
+	margin-top: 2.5rem;
+	padding-top: 1.5rem;
+	border-top: 1px solid var(--bg-border);
+}
+
+.settings-footer {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.5rem;
+	margin-top: 1.25rem;
+	padding-top: 1.25rem;
+	border-top: 1px solid var(--bg-border);
+	font-size: 0.8rem;
+	color: var(--text-muted);
+}
+
+.settings-footer a {
+	color: var(--text-muted);
+	text-decoration: none;
+}
+
+.settings-footer a:hover {
+	color: var(--text-main);
+	text-decoration: underline;
+}
+
+.settings-footer a:has(.footer-link-icon) {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.3rem;
+}
+
+.footer-link-icon {
+	width: 1rem;
+	height: 1rem;
+	flex-shrink: 0;
+}

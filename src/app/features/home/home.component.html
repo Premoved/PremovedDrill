@@ -1,0 +1,161 @@
+<div class="home-page">
+	<header class="hero">
+		<h1 class="hero-title">Welcome to PremovedDrill!</h1>
+
+		<div class="hero-body">
+			<p>
+				PremovedDrill is a free chess trainer for your opening repertoire. It enables you to play through the lines of
+				your repertoire and learn them by simple repetition.
+			</p>
+			<p>
+				Your Drill repertoire is synced between the Premoved apps: both PremovedPrep and PremovedDrill use the same
+				repertoire files.
+			</p>
+		</div>
+	</header>
+
+	<nav class="tiles" aria-label="Main sections">
+		<a class="tile" routerLink="/drill">
+			<app-drill-bit-logo class="tile-icon"></app-drill-bit-logo>
+			<span class="tile-title">Drill</span>
+			<span class="tile-desc">Play through the lines of your repertoire.</span>
+		</a>
+
+		<a class="tile" routerLink="/history">
+			<app-drill-history-logo class="tile-icon"></app-drill-history-logo>
+			<span class="tile-title">History</span>
+			<span class="tile-desc">Keep track of your drilled collections.</span>
+		</a>
+		<a class="tile" routerLink="/repertoire">
+			<app-drill-rook-logo class="tile-icon"></app-drill-rook-logo>
+			<span class="tile-title">Repertoire</span>
+			<span class="tile-desc">Your repertoire collections, the same as in PremovedPrep.</span>
+		</a>
+	</nav>
+
+	<section class="guide" aria-label="Guide">
+		<div class="guide-grid">
+			@if (!viewport.isMobile()) {
+				<nav class="guide-index" aria-label="Guide contents">
+					@for (section of sections; track section.id) {
+						<button
+							type="button"
+							class="guide-index-item"
+							[class.active]="active() === section.id"
+							(click)="goTo(section.id)"
+						>
+							{{ section.label }}
+						</button>
+					}
+				</nav>
+			}
+
+			<div class="guide-body" #guideBody>
+				<section class="guide-section" id="how-it-works">
+					<h3 class="guide-heading">
+						<app-drill-bit-logo class="guide-mark"></app-drill-bit-logo>
+						<span>How a drill works</span>
+					</h3>
+					<p class="guide-intro">
+						A drill is a training session of one or more main-line files of your repertoire. The main idea behind a
+						drill is to play through the lines of your repertoire, from the beginning to the end, and simply repeat them
+						until you memorize them.
+					</p>
+
+					<ul class="guide-list">
+						<li>
+							Press New drill, choose a collection and main lines you wish to repeat, and press Start. Each line is
+							played from the initial position to its last move.
+						</li>
+						<li>You play the moves of the repertoire's side. The opponent's moves are played automatically.</li>
+						<li>
+							A line is a branch of a <strong>Main line</strong> entry: the main line and each of its variations, up to
+							your last move.
+						</li>
+						<li>
+							A wrong move is marked in red and the correct move is shown. Play it to go on. A link opens the position
+							in your repertoire to be navigated.
+						</li>
+						<li>
+							A move from another line of your repertoire is not a mistake. Try again with the move of the current line.
+						</li>
+						<li>
+							After all lines are played, the lines completed with mistakes come back in a new round, until every line
+							is played without a mistake once.
+						</li>
+						<li>You can pause a Drill any time and resume where you left it.</li>
+					</ul>
+				</section>
+
+				<section class="guide-section" id="history">
+					<h3 class="guide-heading">
+						<app-drill-history-logo class="guide-mark"></app-drill-history-logo>
+						<span>History</span>
+					</h3>
+					<p class="guide-intro">Keep track of your drilling history:</p>
+
+					<ul class="guide-list">
+						<li>
+							You can view for each collection how much of it you have drilled and when was the last time you drilled
+							it.
+						</li>
+						<li>
+							You can see how much of your entire repertoire you have drilled and how much time you have invested in
+							drilling.
+						</li>
+					</ul>
+				</section>
+
+				<section class="guide-section" id="repertoire">
+					<h3 class="guide-heading">
+						<app-drill-rook-logo class="guide-mark"></app-drill-rook-logo>
+						<span>Your repertoire</span>
+					</h3>
+					<p class="guide-intro">
+						PremovedDrill and PremovedPrep use the same repertoire. Any change you make to the repertoire in one of them
+						appears in the other.
+					</p>
+
+					<ul class="guide-list">
+						<li>Only Main line entries from your collections are drilled.</li>
+						<li>
+							Your PGN files are encrypted before they are saved in cloud storage. Please refer to
+							<a href="https://prep.premoved.com/home#account" target="_blank" rel="noopener">PremovedPrep</a> for more
+							details.
+						</li>
+					</ul>
+				</section>
+
+				<section class="guide-section" id="account">
+					<h3 class="guide-heading">
+						<!-- Boxicons v3.0.8 - https://boxicons.com -->
+						<span class="guide-mark tool-mark">
+							<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+								<path
+									d="M12 6c-2.28 0-4 1.72-4 4s1.72 4 4 4 4-1.72 4-4-1.72-4-4-4m0 6c-1.18 0-2-.82-2-2s.82-2 2-2 2 .82 2 2-.82 2-2 2"
+								/>
+								<path
+									d="M12 2C6.49 2 2 6.49 2 12c0 3.26 1.58 6.16 4 7.98V20h.03c1.67 1.25 3.73 2 5.97 2s4.31-.75 5.97-2H18v-.02c2.42-1.83 4-4.72 4-7.98 0-5.51-4.49-10-10-10M8.18 19.02C8.59 17.85 9.69 17 11 17h2c1.31 0 2.42.85 2.82 2.02-1.14.62-2.44.98-3.82.98s-2.69-.35-3.82-.98m9.3-1.21c-.81-1.66-2.51-2.82-4.48-2.82h-2c-1.97 0-3.66 1.16-4.48 2.82A7.96 7.96 0 0 1 4 11.99c0-4.41 3.59-8 8-8s8 3.59 8 8c0 2.29-.97 4.36-2.52 5.82"
+								/>
+							</svg>
+						</span>
+						<span>Account</span>
+					</h3>
+
+					<p class="guide-intro">
+						The Premoved apps are for personal use: all your data is displayed only to you. You can use the same account
+						across all Premoved apps.
+					</p>
+
+					<ul class="guide-list">
+						<li>
+							Each registered user is allocated 2 MB of cloud storage, shared by PremovedPrep and PremovedDrill — a save
+							or an import that crosses 2 MB is allowed to finish, so you may see something like
+							<strong>2.2 MB / 2 MB</strong>.
+						</li>
+					</ul>
+				</section>
+			</div>
+		</div>
+	</section>
+</div>

@@ -1,0 +1,55 @@
+@if (scope() === 'database') {
+	@let choice = archive.choice(positions());
+	<p class="database" [class.local]="choice !== null && !choice.cloud" [title]="archive.labelOf(positions())">
+		<span class="label">{{ archive.labelOf(positions()) }}</span>
+		@if (choice) {
+			<app-database-icon [cloud]="choice.cloud" />
+		}
+	</p>
+} @else if (hasHeaders()) {
+	@let game = tree.headers();
+
+	<p class="players">
+		<span class="name">{{ game.white || 'Unknown' }}</span>
+		@if (game.whiteElo) {
+			<span class="elo">{{ game.whiteElo }}</span>
+		}
+		<span class="versus" aria-hidden="true">&ndash;</span>
+		<span class="name">{{ game.black || 'Unknown' }}</span>
+		@if (game.blackElo) {
+			<span class="elo">{{ game.blackElo }}</span>
+		}
+		@if (game.result) {
+			<span class="result">{{ game.result }}</span>
+		}
+	</p>
+
+	<p class="event">
+		@if (game.eco) {
+			<span class="eco">{{ game.eco }}</span>
+		}
+		@if (game.event) {
+			<span>{{ game.event }}</span>
+		}
+		@if (game.site) {
+			<span>{{ game.site }}</span>
+		}
+		@if (game.round) {
+			<span class="round">({{ game.round }})</span>
+		}
+		@if (date()) {
+			<span>{{ date() }}</span>
+		}
+		@if (timeControl(); as time) {
+			<span>{{ time }}</span>
+		}
+		@if (game.termination) {
+			<span>{{ game.termination }}</span>
+		}
+		@if (game.annotator) {
+			<span class="annotator">[{{ game.annotator }}]</span>
+		}
+	</p>
+} @else {
+	<p class="fallback">Analysis Board</p>
+}

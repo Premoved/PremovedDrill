@@ -1,0 +1,81 @@
+appId: com.premoved.premoveddrill
+productName: PremovedDrill
+copyright: Copyright © Premoved
+
+directories:
+  output: release
+  buildResources: build
+
+# The shell needs nothing from node_modules: the page is the Angular build, and the shell is plain Node.
+files:
+  - package.json
+  - shell/**/*
+  - dist/premoved-drill-app/browser/**/*
+  - build/icon.ico
+
+# Outside asar: a process cannot be spawned from inside it.
+extraResources:
+  - from: resources/engines
+    to: engines
+    filter:
+      - "**/*"
+
+asar: true
+
+# Chromium's UI strings: the app is in English only.
+electronLanguages:
+  - en-US
+
+# Windows can't load an icon from inside app.asar.
+asarUnpack:
+  - build/icon.ico
+
+# Disable run-as-Node, NODE_OPTIONS and inspector flags; encrypt cookies at rest.
+electronFuses:
+  runAsNode: false
+  enableNodeOptionsEnvironmentVariable: false
+  enableNodeCliInspectArguments: false
+  enableCookieEncryption: true
+
+win:
+  icon: build/icon.ico
+  target:
+    - nsis
+    - portable
+  # Unsigned: Windows shows the unknown-publisher warning.
+  signAndEditExecutable: true
+
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: PremovedDrill
+  # Stable name: drill.premoved.com/app links to releases/latest/download/PremovedDrill-Setup.exe.
+  artifactName: ${productName}-Setup.${ext}
+
+portable:
+  artifactName: ${productName}-Portable.${ext}
+
+mac:
+  icon: build/icon.png
+  category: public.app-category.games
+  target:
+    - dmg
+  # No Apple Developer ID: unsigned and unnotarised, so the first open must go through the menu.
+  identity: null
+
+dmg:
+  artifactName: ${productName}.${ext}
+
+linux:
+  icon: build/icon.png
+  category: Game
+  # Names the .desktop file after the executable, so a running window links to the menu entry.
+  syncDesktopName: true
+  target:
+    - AppImage
+
+appImage:
+  artifactName: ${productName}.${ext}

@@ -1,0 +1,126 @@
+.page {
+	max-width: 64rem;
+	padding: 2rem 1.75rem 3rem;
+	margin: 0 auto;
+}
+
+.intro {
+	display: flex;
+	gap: 1.1rem;
+	align-items: flex-start;
+	margin-bottom: 1.5rem;
+}
+
+.intro .mark {
+	width: 3.75rem;
+	height: 3.75rem;
+	flex-shrink: 0;
+}
+
+h1 {
+	margin: 0 0 0.35rem;
+	font-size: 1.45rem;
+}
+
+.intro p {
+	margin: 0;
+	color: var(--text-muted);
+	line-height: 1.6;
+	max-width: 48rem;
+}
+
+.download {
+	margin-top: 2.5rem;
+}
+
+.eyebrow {
+	margin: 0 0 0.6rem;
+	font-size: clamp(0.85rem, 1.2vw, 1rem);
+	font-weight: 700;
+	letter-spacing: 0.12em;
+	text-transform: uppercase;
+	color: var(--logo-accent-color);
+}
+
+/* The suggested build on a row of its own, the others side by side below it, evenly. */
+.builds {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+	gap: 0.75rem;
+	max-width: 52rem;
+}
+
+.build.primary {
+	grid-column: 1 / -1;
+	justify-self: start;
+	min-width: 16rem;
+}
+
+.btn {
+	display: inline-flex;
+	padding: 0.65rem 1.15rem;
+	border: 1px solid transparent;
+	border-radius: 8px;
+	font-family: inherit;
+	font-size: 0.88rem;
+	font-weight: 600;
+	text-decoration: none;
+	transition:
+		background 0.15s ease,
+		border-color 0.15s ease,
+		color 0.15s ease,
+		filter 0.15s ease;
+}
+
+.btn.primary {
+	background: var(--accent-fill);
+	color: #fff;
+}
+
+.btn.primary:hover {
+	filter: brightness(1.1);
+}
+
+.btn.ghost {
+	background: transparent;
+	border-color: var(--bg-border);
+	color: var(--text-strong-muted);
+}
+
+.btn.ghost:hover {
+	border-color: var(--accent-blue);
+	color: var(--accent-blue);
+}
+
+// The grid's columns set the width: with padding counted in, a build never spills into the next one.
+.build {
+	flex-direction: column;
+	gap: 0.15rem;
+	box-sizing: border-box;
+	min-width: 0;
+}
+
+.build-platform {
+	font-size: 0.92rem;
+}
+
+.build-detail {
+	font-size: 0.78rem;
+	font-weight: 400;
+	opacity: 0.8;
+}
+
+.fine {
+	margin: 0.8rem 0 0;
+	font-size: 0.8rem;
+	color: var(--text-muted);
+
+	strong {
+		font-weight: 600;
+	}
+}
+
+.fine a {
+	color: var(--accent-blue);
+	font-weight: 600;
+}

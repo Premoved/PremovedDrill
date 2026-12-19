@@ -1,0 +1,94 @@
+<div class="history-page">
+	<header class="page-header">
+		<h1>History</h1>
+	</header>
+
+	<div class="cards">
+		<div class="card">
+			<span class="figure">{{ canDrill() ? formatTime(totalMs()) : '–' }}</span>
+			<span class="label">time spent drilling</span>
+		</div>
+		<div class="card">
+			<span class="figure">{{ canDrill() && overall() !== null ? percent(overall()!) : '–' }}</span>
+			<span class="label">of your repertoire drilled</span>
+		</div>
+	</div>
+
+	@if (!canDrill()) {
+		<app-signed-out-notice />
+	} @else if (!loaded() && !error()) {
+		<p class="muted">Loading…</p>
+	} @else if (error() && !loaded()) {
+		<p class="problem" role="alert">{{ error() }}</p>
+	} @else if (collections().length === 0) {
+		<p class="muted">Your Repertoire has no main lines yet.</p>
+	} @else {
+		@if (viewport.isMobile()) {
+			<div class="side-toggle" role="tablist" aria-label="Side">
+				<button
+					type="button"
+					role="tab"
+					[class.active]="side() === 'w'"
+					[attr.aria-selected]="side() === 'w'"
+					(click)="side.set('w')"
+				>
+					White
+				</button>
+				<button
+					type="button"
+					role="tab"
+					[class.active]="side() === 'b'"
+					[attr.aria-selected]="side() === 'b'"
+					(click)="side.set('b')"
+				>
+					Black
+				</button>
+			</div>
+		}
+		<div class="sides">
+			@for (
+				column of [
+					{ color: 'w', label: 'White', list: white() },
+					{ color: 'b', label: 'Black', list: black() },
+				];
+				track column.color
+			) {
+				@if (!viewport.isMobile() || side() === column.color) {
+					<section class="section" [attr.aria-label]="column.label">
+						@if (!viewport.isMobile()) {
+							<h2>{{ column.label }}</h2>
+						}
+						@if (column.list.length === 0) {
+							<p class="muted">No collections with main lines for {{ column.label }}.</p>
+						} @else {
+							<ul class="collections">
+								@for (entry of column.list; track entry.group.collection.key) {
+									<li class="collection">
+										<app-collection-icon class="icon" [icon]="entry.group.collection.icon"></app-collection-icon>
+										<div class="info">
+											<span class="name">{{ entry.group.collection.name }}</span>
+											<span class="state" [class]="'state state-' + entry.state">
+												{{ labels[entry.state] }}
+												@if (entry.lastAt !== null) {
+													<span class="date">&middot; {{ formatDate(entry.lastAt) }}</span>
+												}
+											</span>
+										</div>
+										<span class="percent">{{ percent(entry.share) }}</span>
+										<button type="button" class="drill-btn" (click)="drill(entry)">
+											<app-drill-bit-logo class="drill-btn-icon icon-style"></app-drill-bit-logo>
+											<span>Drill</span>
+										</button>
+										<div class="bar" aria-hidden="true">
+											<div class="bar-fill" [style.width.%]="entry.share * 100"></div>
+										</div>
+									</li>
+								}
+							</ul>
+						}
+					</section>
+				}
+			}
+		</div>
+	}
+</div>

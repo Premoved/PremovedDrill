@@ -1,0 +1,78 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  # Manual re-run.
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # The checks need no Electron binary; the Release workflow downloads it.
+    env:
+      ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+          cache: npm
+
+      # Clean install from package-lock.json.
+      - run: npm ci
+
+      # Fail fast.
+      - name: Formatting
+        run: npx prettier --check "src/**/*.{ts,scss,css}" "shell/**/*.js" "tools/*.mjs"
+
+      - name: Signal calls in templates
+        run: npm run check:signals
+
+      - name: Bindings
+        run: npm run check:bindings
+
+      - name: Desktop shell
+        run: npm run check:shell
+
+      - name: Types (app)
+        run: npx tsc -p tsconfig.app.json --noEmit
+
+      - name: Types (worker)
+        run: npx tsc -p tsconfig.worker.json --noEmit
+
+      - name: Types (specs)
+        run: npx tsc -p tsconfig.spec.json --noEmit
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Unit tests
+        run: npm test -- --watch=false
+
+      # Template type-check and budgets; piece and board assets are skipped in CI.
+      - name: Production build
+        run: npm run build
+        env:
+          PREMOVEDPREP_SKIP_ASSETS: '1'
+
+      # The same page, built for the desktop app (API through the shell).
+      - name: Desktop build
+        run: npm run build:app
+        env:
+          PREMOVEDPREP_SKIP_ASSETS: '1'
+
+      # Advisory only. Everything is a dev dependency: the site ships the build, the app only the shell.
+      - name: Audit dependencies
+        run: npm audit --audit-level=high
+        continue-on-error: true

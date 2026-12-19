@@ -1,0 +1,17 @@
+# The pages meant to be found: the home page and the analysis board. The rest needs a sign-in and shows
+# an empty page to a crawler.
+
+User-agent: *
+Allow: /
+
+Disallow: /drill
+Disallow: /progress
+Disallow: /repertoire
+Disallow: /settings
+Disallow: /login
+Disallow: /register
+Disallow: /forgot-password
+Disallow: /reset-password
+Disallow: /verify-email
+
+Sitemap: https://drill.premoved.com/sitemap.xml

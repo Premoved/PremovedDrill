@@ -1,0 +1,35 @@
+<section class="page">
+	<header class="intro">
+		<app-drill-app-logo class="mark"></app-drill-app-logo>
+		<div>
+			<h1>PremovedDrill App</h1>
+			<p>
+				A free desktop application with all the tools of this site, that keeps your repertoire in your own PremovedPrep
+				folder.
+			</p>
+		</div>
+	</header>
+
+	<section class="download">
+		<p class="eyebrow">Download</p>
+		<div class="builds">
+			@if (suggested(); as build) {
+				<a class="btn primary build" [href]="build.url" rel="noopener">
+					<span class="build-platform">Download for {{ build.platform }}</span>
+					<span class="build-detail">{{ build.detail }}</span>
+				</a>
+			}
+			@for (build of others(); track build.platform) {
+				<a class="btn ghost build" [href]="build.url" rel="noopener">
+					<span class="build-platform">{{ build.platform }}</span>
+					<span class="build-detail">{{ build.detail }}</span>
+				</a>
+			}
+		</div>
+		<p class="fine">
+			<strong>Note:</strong> The app is not signed, so your system may show a warning when installing it. Every build
+			can be found on the <a [href]="releasesUrl" target="_blank" rel="noopener">releases page</a>, with its checksums
+			and release notes.
+		</p>
+	</section>
+</section>

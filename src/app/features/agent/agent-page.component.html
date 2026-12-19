@@ -1,0 +1,122 @@
+<div class="page">
+	<h1>Local Resources</h1>
+
+	@if (!bridge.embedded()) {
+		<p class="notice">These are the files and programs on this device, and only the application can reach them.</p>
+	} @else {
+		<div class="tabs" role="tablist" aria-label="Local resources">
+			@for (one of tabs; track one.id) {
+				<button
+					type="button"
+					role="tab"
+					[class.active]="tab() === one.id"
+					[attr.aria-selected]="tab() === one.id"
+					(click)="selectTab(one.id)"
+				>
+					{{ one.label }}
+				</button>
+			}
+		</div>
+
+		@if (tab() === 'location') {
+			<section class="card">
+				<p class="note">Local storage folder</p>
+
+				@if (location()?.root; as root) {
+					<p class="path">{{ root }}</p>
+					<dl class="paths">
+						<dt>Repertoire, White</dt>
+						<dd>{{ location()?.white }}</dd>
+						<dt>Repertoire, Black</dt>
+						<dd>{{ location()?.black }}</dd>
+					</dl>
+					@if (failure(); as message) {
+						<p class="failure" role="alert">{{ message }}</p>
+					}
+					<div class="row-actions">
+						<button type="button" class="action" [disabled]="busy() !== null" (click)="chooseFolder()">
+							Change folder
+						</button>
+						<button type="button" class="action quiet" (click)="openFolder()">Open folder</button>
+					</div>
+				} @else {
+					<p class="empty">No folder chosen yet.</p>
+					@if (failure(); as message) {
+						<p class="failure" role="alert">{{ message }}</p>
+					}
+					<button type="button" class="action" [disabled]="busy() !== null" (click)="chooseFolder()">
+						Choose a folder
+					</button>
+				}
+			</section>
+		}
+
+		@if (tab() === 'engines') {
+			<section class="card">
+				<p class="note">
+					Local UCI engines
+					@if (running() > 0) {
+						<span class="tally">&middot; {{ running() }} running</span>
+					}
+				</p>
+
+				@if (engines().length === 0) {
+					<p class="empty">No engine on this device yet.</p>
+				} @else {
+					<ul class="rows">
+						@for (engine of engines(); track engine.id) {
+							<li class="row" [class.chosen]="isDefault(engine)">
+								<div class="row-main">
+									<p class="row-name">{{ engine.reportedName ?? engine.name }}</p>
+									<p class="row-detail">
+										@if (engine.author) {
+											<span>{{ engine.author }}</span>
+										}
+										@if (engine.maxThreads) {
+											<span>{{ engine.maxThreads }} threads</span>
+										}
+										@if (engine.maxHashMb) {
+											<span>{{ engine.maxHashMb }} MB hash</span>
+										}
+									</p>
+								</div>
+
+								<button
+									type="button"
+									class="action"
+									[class.current]="isDefault(engine)"
+									[disabled]="isDefault(engine)"
+									(click)="setDefault(engine)"
+								>
+									{{ isDefault(engine) ? 'Default' : 'Set as default' }}
+								</button>
+								@if (!engine.bundled) {
+									<button
+										type="button"
+										class="action quiet"
+										[disabled]="busy() !== null"
+										(click)="removeEngine(engine)"
+									>
+										Remove
+									</button>
+								}
+							</li>
+						}
+					</ul>
+				}
+
+				@if (failure(); as message) {
+					<p class="failure" role="alert">{{ message }}</p>
+				}
+				<div class="row-actions">
+					<button type="button" class="action" [disabled]="busy() !== null" (click)="addEngine()">Add an engine</button>
+
+					<label class="option">
+						<input type="checkbox" [checked]="concurrent()" (change)="onConcurrent($event)" />
+						Keep engines running in background tabs
+					</label>
+				</div>
+			</section>
+		}
+	}
+</div>

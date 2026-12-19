@@ -1,0 +1,57 @@
+# Compiled output
+/dist
+# Desktop installers, from electron-builder
+/release
+/tmp
+/out-tsc
+/bazel-out
+
+# Node
+/node_modules
+npm-debug.log
+yarn-error.log
+
+# Angular
+/.angular
+.sass-cache/
+
+# IDEs and editors
+.idea/
+.project
+.classpath
+.c9/
+*.launch
+.settings/
+*.sublime-workspace
+.history/*
+
+# Visual Studio Code
+.vscode/*
+!.vscode/extensions.json
+!.vscode/launch.json
+!.vscode/mcp.json
+!.vscode/tasks.json
+
+# Test and coverage output
+/coverage
+testem.log
+__screenshots__/
+
+# Local environment overrides
+.env
+.env.local
+
+# System files
+.DS_Store
+Thumbs.db
+
+# Third-party piece artwork, fetched by `npm run assets`; per-set licences, not committed.
+/public/piece
+# Board textures, fetched the same way; AGPL-3.0-or-later per lila, not committed.
+/public/board
+
+# Engine binary: fetched for packaging, not committed (size, licence).
+/resources/engines/*
+!/resources/engines/README.md
+!/resources/engines/Copying.txt
+!/resources/engines/AUTHORS

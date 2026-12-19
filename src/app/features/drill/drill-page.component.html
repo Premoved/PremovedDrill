@@ -1,0 +1,359 @@
+@if (!canDrill()) {
+	<div class="drill-page">
+		<header class="page-header">
+			<h1>Drill</h1>
+		</header>
+		<app-signed-out-notice />
+	</div>
+} @else if (view() === 'dashboard') {
+	<div class="drill-page">
+		<header class="page-header">
+			<h1>Drill</h1>
+			<button type="button" class="primary" [disabled]="!hasLines()" (click)="openNew()">New drill</button>
+		</header>
+
+		@if (cloudError(); as message) {
+			<p class="notice" role="status">Your cloud collections could not be read ({{ message }})</p>
+		}
+
+		@if (!loaded() && !error()) {
+			<p class="muted">Loading…</p>
+		} @else if (!loaded()) {
+			<p class="problem" role="alert">{{ error() }}</p>
+		} @else {
+			@if (!hasLines()) {
+				<p class="muted">
+					Your <a href="/repertoire" (click)="$event.preventDefault(); openRepertoireList()">Repertoire</a> has no main
+					lines yet.
+				</p>
+			}
+
+			<section class="section" aria-labelledby="in-progress">
+				<h2 id="in-progress">In progress</h2>
+				@if (inProgress().length === 0) {
+					<p class="muted">No drills in progress.</p>
+				} @else {
+					<div class="drill-cards">
+						@for (drill of inProgress(); track drill.record.id) {
+							<article class="drill-card">
+								<app-collection-icon
+									class="mark"
+									[icon]="drill.group?.collection?.icon ?? 'folder'"
+								></app-collection-icon>
+								<div class="drill-info">
+									<h3>{{ drill.group?.collection?.name ?? 'Collection not found' }}</h3>
+									<p class="meta">
+										@if (drill.group) {
+											<span>{{ drill.group.collection.color === 'w' ? 'White' : 'Black' }}</span>
+											<span aria-hidden="true">&middot;</span>
+										}
+										<span>{{ drill.entriesLabel }}</span>
+									</p>
+									<div class="progress" aria-hidden="true">
+										<div
+											class="progress-fill"
+											[style.width.%]="drill.lines.length ? (drill.done / drill.lines.length) * 100 : 0"
+										></div>
+									</div>
+									<p class="meta">
+										<span>{{ drill.done }} / {{ linesLabel(drill.lines.length) }}</span>
+										<span aria-hidden="true">&middot;</span>
+										<span>{{ formatDate(drill.record.playedAt) }}</span>
+									</p>
+								</div>
+								<div class="drill-actions">
+									<button
+										type="button"
+										class="primary"
+										[disabled]="!drill.group || drill.lines.length <= drill.done"
+										(click)="resume(drill)"
+									>
+										Resume
+									</button>
+									<button
+										type="button"
+										class="icon-btn"
+										title="Remove"
+										aria-label="Remove this drill"
+										(click)="remove(drill)"
+									>
+										<!-- Boxicons v3.0.8 - https://boxicons.com -->
+										<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+											<path
+												d="M17 6V4c0-1.1-.9-2-2-2H9c-1.1 0-2 .9-2 2v2H2v2h2v12c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V8h2V6zM9 4h6v2H9zM6 20V8h12v12z"
+											/>
+											<path d="M9 10h2v8H9zm4 0h2v8h-2z" />
+										</svg>
+									</button>
+								</div>
+							</article>
+						}
+					</div>
+				}
+			</section>
+
+			<section class="section" aria-labelledby="completed">
+				<h2 id="completed">Completed</h2>
+				@if (completed().length === 0) {
+					<p class="muted">No completed drills.</p>
+				} @else {
+					<ul class="completed-list">
+						@for (drill of completed(); track drill.record.id) {
+							<li class="completed-row">
+								<app-collection-icon
+									class="mark small"
+									[icon]="drill.group?.collection?.icon ?? 'folder'"
+								></app-collection-icon>
+								<div class="completed-info">
+									<span class="name">{{ drill.group?.collection?.name ?? 'Collection not found' }}</span>
+									<span class="meta">
+										{{ drill.entriesLabel }} &middot; {{ linesLabel(drill.lines.length) }} &middot;
+										{{ formatTime(drill.record.ms) }}
+									</span>
+								</div>
+								<span class="date">{{ formatDate(drill.record.completedAt ?? drill.record.playedAt) }}</span>
+								<button type="button" class="secondary" [disabled]="!drill.group" (click)="again(drill)">
+									Drill again
+								</button>
+							</li>
+						}
+					</ul>
+				}
+			</section>
+		}
+	</div>
+} @else if (view() === 'new') {
+	<div class="drill-page">
+		<header class="page-header">
+			<div class="title-row">
+				<button type="button" class="icon-btn" title="Back" aria-label="Back" (click)="backToDashboard()">
+					<!-- Boxicons v3.0.8 - https://boxicons.com -->
+					<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+						<path d="M21 11H6.41l5.3-5.29-1.42-1.42L2.59 12l7.7 7.71 1.42-1.42L6.41 13H21z" />
+					</svg>
+				</button>
+				<h1>New drill</h1>
+			</div>
+			<div class="side-toggle" role="group" aria-label="Side">
+				<button type="button" [class.active]="side() === 'w'" (click)="setSide('w')">White</button>
+				<button type="button" [class.active]="side() === 'b'" (click)="setSide('b')">Black</button>
+			</div>
+		</header>
+
+		@if (sideGroups().length === 0) {
+			<p class="muted">No collections with main lines for {{ side() === 'w' ? 'White' : 'Black' }}.</p>
+		} @else {
+			<div class="collection-grid">
+				@for (group of sideGroups(); track group.collection.key) {
+					<button type="button" class="collection-card" (click)="chooseGroup(group)">
+						<app-collection-icon class="card-icon" [icon]="group.collection.icon"></app-collection-icon>
+						<span class="card-name">{{ group.collection.name }}</span>
+						<span class="card-count">{{ mainLinesLabel(group.entries.length) }}</span>
+					</button>
+				}
+			</div>
+		}
+	</div>
+} @else if (view() === 'collection') {
+	<div class="drill-page">
+		@if (chosenGroup(); as group) {
+			<header class="page-header">
+				<div class="title-row">
+					<button type="button" class="icon-btn" title="Back" aria-label="Back" (click)="backToCollections()">
+						<!-- Boxicons v3.0.8 - https://boxicons.com -->
+						<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+							<path d="M21 11H6.41l5.3-5.29-1.42-1.42L2.59 12l7.7 7.71 1.42-1.42L6.41 13H21z" />
+						</svg>
+					</button>
+					<h1>New drill</h1>
+				</div>
+			</header>
+
+			<div class="collection-head">
+				<app-collection-icon class="head-icon" [icon]="group.collection.icon"></app-collection-icon>
+				<div class="head-text">
+					<h2 class="head-name">{{ group.collection.name }}</h2>
+					<span class="meta">
+						{{ group.collection.color === 'w' ? 'White' : 'Black' }} &middot;
+						{{ mainLinesLabel(group.entries.length) }}
+					</span>
+				</div>
+			</div>
+
+			<section class="entries" aria-label="Main lines">
+				<label class="entry-row all">
+					<input type="checkbox" [checked]="allEntriesChosen()" (change)="toggleAllEntries()" />
+					<span class="entry-name">All main lines</span>
+				</label>
+				@for (entry of group.entries; track entry.key) {
+					<label class="entry-row">
+						<input type="checkbox" [checked]="chosenEntries().has(entry.key)" (change)="toggleEntry(entry.key)" />
+						<span class="entry-name">{{ entry.opening }}</span>
+						<span class="entry-count">{{ linesLabel(entry.lines.length) }}</span>
+						<span class="entry-date">
+							@if (entryDates().get(entry.key); as at) {
+								{{ formatDate(at) }}
+							} @else {
+								Never drilled
+							}
+						</span>
+					</label>
+				}
+			</section>
+			<div class="start-bar">
+				<button type="button" class="primary" [disabled]="newLines().length === 0" (click)="startNew()">
+					Start &middot; {{ linesLabel(newLines().length) }}
+				</button>
+			</div>
+		} @else {
+			<p class="muted">Loading…</p>
+		}
+	</div>
+} @else if (view() === 'play') {
+	<div class="play" [class.mobile]="viewport.isMobile()">
+		<div class="board-pane" #boardPane>
+			<div
+				class="board-square"
+				[class.dests-dot]="destStyle() === 'dot'"
+				[style.width.px]="boardSize()"
+				[style.height.px]="boardSize()"
+			>
+				<div class="cg-board-wrapper" #boardEl></div>
+			</div>
+		</div>
+
+		<aside class="panel" aria-label="Line">
+			<div class="panel-head">
+				@if (activeGroup(); as group) {
+					<div class="line-source">
+						<app-collection-icon class="collection-icon" [icon]="group.collection.icon"></app-collection-icon>
+						<span class="collection-name">{{ group.collection.name }}</span>
+						<span class="side-chip">{{ group.collection.color === 'w' ? 'White' : 'Black' }}</span>
+					</div>
+				}
+				<div class="line-count">
+					@if (roundLabel(); as label) {
+						<span class="round">{{ label }}</span>
+						<span aria-hidden="true">&middot;</span>
+					}
+					<span>{{ drillDone() }} / {{ linesLabel(drillTotal()) }}</span>
+				</div>
+				<div class="bar" aria-hidden="true">
+					<div class="bar-fill" [style.width.%]="drillTotal() ? (drillDone() / drillTotal()) * 100 : 0"></div>
+				</div>
+			</div>
+
+			<div class="status" [class]="'status status-' + status()" role="status">
+				@switch (status()) {
+					@case ('your-move') {
+						<p>Your move.</p>
+					}
+					@case ('opponent') {
+						<p>The opponent's move.</p>
+					}
+					@case ('wrong') {
+						<p>
+							@if (lastMistake()?.played; as played) {
+								<strong>{{ played }}</strong> is not the move of this line.
+							} @else {
+								Not the move of this line.
+							}
+							Play <strong>{{ expectedLabel() }}</strong> to go on.
+						</p>
+					}
+					@case ('other-line') {
+						<p>
+							<strong>{{ otherLineMove() }}</strong> is in your repertoire, but this line goes on with another move.
+						</p>
+					}
+					@case ('shown') {
+						<p>
+							The move of this line is <strong>{{ expectedLabel() }}</strong
+							>. Play it to go on.
+						</p>
+					}
+					@case ('clean') {
+						<p>Line complete.</p>
+					}
+					@case ('with-mistakes') {
+						<p>Line complete with mistakes. Queued for the next round.</p>
+					}
+				}
+			</div>
+
+			@if (repertoireHref(); as href) {
+				<a class="repertoire-link" [href]="href" (click)="openRepertoire($event, href)">
+					<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+						<!-- Boxicons v3.0.8 - https://boxicons.com -->
+						<path
+							d="M19 19H5V5h7V3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2v-7h-2zM14 3v2h3.59l-9.83 9.83 1.41 1.41L19 6.41V10h2V3z"
+						/>
+					</svg>
+					<span>Open this position in your repertoire</span>
+				</a>
+			}
+
+			<ol class="moves" aria-label="Moves played">
+				@for (move of moveList(); track $index) {
+					<li class="move" [class.mine]="move.mine" [class.mistaken]="move.mistaken">
+						@if (move.number.endsWith('.') || $index === 0) {
+							<span class="move-number">{{ move.number }}</span>
+						}
+						<span class="san">{{ move.san }}</span>
+					</li>
+				}
+			</ol>
+
+			<div class="actions">
+				@if (status() === 'with-mistakes') {
+					<button type="button" class="primary" (click)="nextLine()">Next line</button>
+				} @else {
+					<button
+						type="button"
+						class="secondary"
+						[disabled]="status() === 'opponent' || status() === 'clean' || status() === 'shown'"
+						(click)="showMove()"
+					>
+						Show the move
+					</button>
+				}
+				<button type="button" class="quiet" (click)="stop()">Stop</button>
+			</div>
+		</aside>
+	</div>
+} @else {
+	<div class="drill-page">
+		@if (summary(); as result) {
+			<section class="summary" aria-label="Drill complete">
+				<h1>Drill complete</h1>
+				@if (activeGroup(); as group) {
+					<div class="summary-source">
+						<app-collection-icon class="mark" [icon]="group.collection.icon"></app-collection-icon>
+						<span>{{ group.collection.name }}</span>
+					</div>
+				}
+				<div class="cards">
+					<div class="card">
+						<span class="figure">{{ result.lines }}</span>
+						<span class="label">{{ result.lines === 1 ? 'line' : 'lines' }}</span>
+					</div>
+					<div class="card">
+						<span class="figure">{{ result.rounds }}</span>
+						<span class="label">{{ result.rounds === 1 ? 'round' : 'rounds' }}</span>
+					</div>
+					<div class="card">
+						<span class="figure">{{ result.mistakes }}</span>
+						<span class="label">{{ result.mistakes === 1 ? 'mistake' : 'mistakes' }}</span>
+					</div>
+					<div class="card">
+						<span class="figure">{{ formatTime(result.ms) }}</span>
+						<span class="label">time</span>
+					</div>
+				</div>
+				<div class="summary-actions">
+					<button type="button" class="primary" (click)="backToDashboard()">Done</button>
+				</div>
+			</section>
+		}
+	</div>
+}

@@ -1,0 +1,214 @@
+import { Component, DestroyRef, HostListener, computed, effect, inject, signal, untracked } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
+import { NavigationEnd, NavigationStart, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { AuthService } from '../../core/services/auth.service';
+import { ThemeService } from '../../core/services/theme.service';
+import { ViewportService } from '../../core/layout/viewport.service';
+import { LogoComponent } from '../../shared/logo/logo.component';
+import { DrillAppLogoComponent } from '../../shared/logo/drill-app-logo.component';
+import { DrillBitLogoComponent } from '../../shared/logo/drill-bit-logo.component';
+import { DrillHistoryLogoComponent } from '../../shared/logo/drill-history-logo.component';
+import { DrillRookLogoComponent } from '../../shared/logo/drill-rook-logo.component';
+import { RoyalLogoComponent } from '../../shared/logo/royal-logo.component';
+import { ConfirmDialogComponent } from '../../shared/confirm-dialog/confirm-dialog.component';
+import { TabBarComponent } from '../tab-bar/tab-bar.component';
+import { DesktopService } from '../../core/shell/desktop.service';
+import { ConnectivityService } from '../../core/browser/connectivity.service';
+import { NotificationService } from '../../core/services/notification.service';
+import { TabsStore } from '../../core/tabs/tabs.store';
+import { ReleaseFocusDirective } from '../../core/browser/release-focus.directive';
+import { environment } from '../../../environments/environment';
+import { fitOnScreen } from '../../core/browser/menu-placement';
+import { PREMOVED } from '../../core/config/premoved';
+import { SessionService } from '../../core/auth/session.service';
+import { UnlockPrompt } from '../../core/auth/unlock-prompt.service';
+import { UnlockBarComponent } from '../unlock-bar/unlock-bar.component';
+
+interface RailTooltip {
+	readonly text: string;
+	readonly x: number;
+	readonly y: number;
+}
+
+interface NavContextMenu {
+	readonly path: string;
+	readonly x: number;
+	readonly y: number;
+}
+
+const NAV_MENU_FOOTPRINT = { width: 176, height: 44 };
+
+@Component({
+	selector: 'app-main-layout',
+	standalone: true,
+	imports: [
+		NgTemplateOutlet,
+		RouterLink,
+		RouterLinkActive,
+		RouterOutlet,
+		LogoComponent,
+		DrillAppLogoComponent,
+		DrillBitLogoComponent,
+		DrillHistoryLogoComponent,
+		DrillRookLogoComponent,
+		RoyalLogoComponent,
+		ConfirmDialogComponent,
+		TabBarComponent,
+		ReleaseFocusDirective,
+		UnlockBarComponent,
+	],
+	templateUrl: './main-layout.component.html',
+	styleUrl: './main-layout.component.css',
+})
+export class MainLayoutComponent {
+	readonly auth = inject(AuthService);
+	readonly locked = inject(SessionService).locked;
+	readonly unlockPrompt = inject(UnlockPrompt);
+	readonly desktop = inject(DesktopService);
+	private readonly connectivity = inject(ConnectivityService);
+	private readonly notify = inject(NotificationService);
+	readonly tabs = inject(TabsStore);
+	readonly theme = inject(ThemeService);
+	readonly viewport = inject(ViewportService);
+	private readonly router = inject(Router);
+	readonly collapsed = signal(false);
+
+	readonly supportUrl = environment.supportUrl;
+	readonly premoved = PREMOVED;
+
+	readonly railTooltip = signal<RailTooltip | null>(null);
+
+	showRailTooltip(event: Event): void {
+		if (!this.collapsed()) return;
+		this.showTooltipFor(event);
+	}
+
+	showAccountTooltip(event: Event): void {
+		this.showTooltipFor(event);
+	}
+
+	private showTooltipFor(event: Event): void {
+		const el = event.currentTarget as HTMLElement;
+		const text = el.dataset['tooltip']?.trim() || el.querySelector('.nav-label')?.textContent?.trim();
+		if (!text) return;
+
+		const rect = el.getBoundingClientRect();
+		this.railTooltip.set({ text, x: rect.right + 10, y: rect.top + rect.height / 2 });
+	}
+
+	hideRailTooltip(): void {
+		this.railTooltip.set(null);
+	}
+	readonly toggleOffset = signal<number | null>(null);
+	readonly dragging = signal(false);
+	private dragStartY = 0;
+	private dragMoved = false;
+
+	toggleSidebar(): void {
+		this.collapsed.update((v) => !v);
+	}
+
+	startDrag(event: PointerEvent): void {
+		event.preventDefault();
+		this.dragging.set(true);
+		this.dragMoved = false;
+		this.dragStartY = event.clientY;
+		(event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
+	}
+
+	onDrag(event: PointerEvent, sidebarEl: HTMLElement): void {
+		if (!this.dragging()) {
+			return;
+		}
+		if (Math.abs(event.clientY - this.dragStartY) > 3) {
+			this.dragMoved = true;
+		}
+		const rect = sidebarEl.getBoundingClientRect();
+		const min = 16;
+		const max = rect.height - 32;
+		const y = Math.min(Math.max(event.clientY - rect.top, min), max);
+		this.toggleOffset.set(y);
+	}
+
+	stopDrag(): void {
+		if (!this.dragging()) {
+			return;
+		}
+		this.dragging.set(false);
+		if (!this.dragMoved) {
+			this.toggleSidebar();
+		}
+	}
+
+	logout(): void {
+		this.auth.logout();
+	}
+
+	private readonly drawerOpen = signal(false);
+
+	readonly drawerVisible = computed(() => this.viewport.isMobile() && this.drawerOpen());
+
+	constructor() {
+		// Once each time the connection drops, in orange: not an error.
+		let wasOffline = false;
+		effect(() => {
+			const offline = this.connectivity.offline();
+			if (offline && !wasOffline) {
+				untracked(() => this.notify.warning('You are offline.'));
+			}
+			wasOffline = offline;
+		});
+
+		const navigation = this.router.events.subscribe((event) => {
+			// On Start, not only End: the unsaved-changes guard prompts during navigation, and a
+			// cancelled navigation never fires End, which would leave the drawer open over the prompt.
+			if (event instanceof NavigationStart || event instanceof NavigationEnd) {
+				this.drawerOpen.set(false);
+			}
+		});
+		inject(DestroyRef).onDestroy(() => navigation.unsubscribe());
+
+		effect(() => {
+			document.body.style.overflow = this.drawerVisible() ? 'hidden' : '';
+		});
+	}
+
+	toggleDrawer(): void {
+		this.drawerOpen.update((open) => !open);
+	}
+
+	closeDrawer(): void {
+		this.drawerOpen.set(false);
+	}
+
+	@HostListener('document:keydown.escape')
+	onEscape(): void {
+		this.closeDrawer();
+	}
+
+	readonly navContextMenu = signal<NavContextMenu | null>(null);
+
+	onNavContextMenu(event: MouseEvent, path: string): void {
+		// stopPropagation keeps the document click handler from closing this menu immediately.
+		event.preventDefault();
+		event.stopPropagation();
+		const at = fitOnScreen(event.clientX, event.clientY, NAV_MENU_FOOTPRINT);
+		this.navContextMenu.set({ path, x: at.x, y: at.y });
+	}
+
+	openNavInNewTab(): void {
+		const menu = this.navContextMenu();
+		this.closeNavContextMenu();
+		if (!menu) {
+			return;
+		}
+		this.tabs.openElsewhere(menu.path);
+	}
+
+	@HostListener('document:click')
+	@HostListener('document:contextmenu')
+	@HostListener('window:blur')
+	closeNavContextMenu(): void {
+		this.navContextMenu.set(null);
+	}
+}

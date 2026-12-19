@@ -1,0 +1,28 @@
+# Cloudflare Pages response headers.
+
+/*
+  Cross-Origin-Opener-Policy: same-origin
+  Cross-Origin-Embedder-Policy: require-corp
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=()
+  X-Frame-Options: DENY
+  # 'wasm-unsafe-eval': Stockfish. style-src 'unsafe-inline': Angular component styles and [style] bindings.
+  # No 'unsafe-hashes': inlineCritical is off in angular.json. Debug with Content-Security-Policy-Report-Only.
+  Content-Security-Policy: default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://api.premoved.com; manifest-src 'self'
+
+# Hashed by the build
+/*.js
+  Cache-Control: public, max-age=31536000, immutable
+/*.css
+  Cache-Control: public, max-age=31536000, immutable
+/*.wasm
+  Cache-Control: public, max-age=31536000, immutable
+
+/index.html
+  Cache-Control: no-cache
+
+# premoved.com's Third-party page reads this app's notices.
+/licenses/*
+  Access-Control-Allow-Origin: https://premoved.com
+  Cross-Origin-Resource-Policy: cross-origin
