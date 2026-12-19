@@ -198,16 +198,19 @@ export class RepertoireLinesService {
 
 	// Parsing is the slow part: an entry whose text has not changed is not parsed again.
 	private build(collection: DrillCollection, entries: readonly DrillEntry[]): RepertoireGroup {
-		const trunks = entries.filter((entry) => entry.itemType === 'MAIN_LINE').sort((a, b) => a.sortOrder - b.sortOrder);
-		const byEntry = trunks.flatMap((entry) => {
+		const ordered = [...entries].sort((a, b) => a.sortOrder - b.sortOrder);
+		const byEntry = ordered.flatMap((entry, index) => {
+			if (entry.itemType !== 'MAIN_LINE') {
+				return [];
+			}
 			const key = `${collection.key}|${collection.color}|${JSON.stringify(entry.ref)}`;
 			const cached = this.parsed.get(key);
-			if (cached && cached.pgn === entry.pgn && cached.startFen === entry.startFen) {
-				return cached.result;
+			let result = cached?.result;
+			if (!cached || cached.pgn !== entry.pgn || cached.startFen !== entry.startFen) {
+				result = entriesOfCollection(collection, [entry]);
+				this.parsed.set(key, { pgn: entry.pgn, startFen: entry.startFen, result });
 			}
-			const result = entriesOfCollection(collection, [entry]);
-			this.parsed.set(key, { pgn: entry.pgn, startFen: entry.startFen, result });
-			return result;
+			return (result ?? []).map((lines) => ({ ...lines, number: index + 1 }));
 		});
 		return { collection, entries: byEntry, lines: byEntry.flatMap((entry) => entry.lines) };
 	}

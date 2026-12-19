@@ -185,22 +185,38 @@
 			</div>
 
 			<section class="entries" aria-label="Main lines">
-				<label class="entry-row all">
-					<input type="checkbox" [checked]="allEntriesChosen()" (change)="toggleAllEntries()" />
-					<span class="entry-name">All main lines</span>
+				<label class="entry-row head">
+					<input
+						type="checkbox"
+						[checked]="allEntriesChosen()"
+						(change)="toggleAllEntries()"
+						aria-label="All main lines"
+					/>
+					<span class="number">#</span>
+					<span class="name white">White</span>
+					<span class="name black">Black</span>
+					<span class="event">Event</span>
+					<span class="eco">ECO</span>
+					<span class="count">Lines</span>
+					<span class="date">Last drilled</span>
 				</label>
 				@for (entry of group.entries; track entry.key) {
 					<label class="entry-row">
 						<input type="checkbox" [checked]="chosenEntries().has(entry.key)" (change)="toggleEntry(entry.key)" />
-						<span class="entry-name">{{ entry.opening }}</span>
-						<span class="entry-count">{{ linesLabel(entry.lines.length) }}</span>
-						<span class="entry-date">
+						<span class="number">{{ entry.number }}</span>
+						<span class="name white" [class.unknown]="!entry.fields.white">{{ entry.fields.white ?? '?' }}</span>
+						<span class="name black" [class.unknown]="!entry.fields.black">{{ entry.fields.black ?? '?' }}</span>
+						<span class="event">{{ entry.fields.event ?? '' }}</span>
+						<span class="eco">{{ entry.fields.eco ?? '' }}</span>
+						<span class="count">{{ entry.lines.length }}</span>
+						<span class="date">
 							@if (entryDates().get(entry.key); as at) {
 								{{ formatDate(at) }}
 							} @else {
 								Never drilled
 							}
 						</span>
+						<span class="opening">{{ entry.opening }}</span>
 					</label>
 				}
 			</section>

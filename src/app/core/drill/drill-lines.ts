@@ -39,13 +39,26 @@ export interface DrillLine {
 export interface DrillEntryLines {
 	readonly key: string;
 	readonly ref: EntryRef;
+	readonly number: number;
+	readonly fields: EntryFields;
 	readonly opening: string;
 	readonly lines: readonly DrillLine[];
 }
 
+/** The columns PremovedPrep shows for an entry, from its PGN tags. */
+export interface EntryFields {
+	readonly white: string | null;
+	readonly black: string | null;
+	readonly event: string | null;
+	readonly eco: string | null;
+}
+
 export function entriesOfCollection(collection: DrillCollection, entries: readonly DrillEntry[]): DrillEntryLines[] {
-	const trunks = entries.filter((entry) => entry.itemType === 'MAIN_LINE').sort((a, b) => a.sortOrder - b.sortOrder);
-	return trunks.flatMap((entry) => {
+	const ordered = [...entries].sort((a, b) => a.sortOrder - b.sortOrder);
+	return ordered.flatMap((entry, index) => {
+		if (entry.itemType !== 'MAIN_LINE') {
+			return [];
+		}
 		const root = parsePgnTree(entry.pgn, entry.startFen);
 		const lines = leavesOf(root).flatMap(
 			(leaf) => lineTo(root, leaf, collection.color, collection.key, entry.ref) ?? [],
@@ -53,7 +66,16 @@ export function entriesOfCollection(collection: DrillCollection, entries: readon
 		if (lines.length === 0) {
 			return [];
 		}
-		return [{ key: entryKey(entry.ref), ref: entry.ref, opening: openingOf(lines[0]), lines }];
+		return [
+			{
+				key: entryKey(entry.ref),
+				ref: entry.ref,
+				number: index + 1,
+				fields: fieldsOf(entry.pgn),
+				opening: openingOf(lines[0]),
+				lines,
+			},
+		];
 	});
 }
 
@@ -79,6 +101,25 @@ function openingOf(line: DrillLine): string {
 		})
 		.join(' ');
 	return line.moves.length > OPENING_PLIES ? `${text} …` : text;
+}
+
+const TAG_PAIR = /^\s*\[\s*(\w+)\s+"((?:[^"\\]|\\.)*)"\s*]\s*$/gm;
+
+function fieldsOf(pgn: string): EntryFields {
+	const tags = new Map<string, string>();
+	for (const [, name, value] of pgn.matchAll(TAG_PAIR)) {
+		tags.set(name, value.replace(/\\(.)/g, '$1').trim());
+	}
+	const field = (name: string): string | null => {
+		const text = tags.get(name) ?? '';
+		return text === '' || text === '?' ? null : text;
+	};
+	return {
+		white: field('White'),
+		black: field('Black'),
+		event: field('Event'),
+		eco: field('ECO')?.slice(0, 3) ?? null,
+	};
 }
 
 /** Share of the moves covered, each move of the tree counted once. */
