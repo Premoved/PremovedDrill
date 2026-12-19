@@ -39,13 +39,14 @@
     "check:signals": "node tools/check-signal-calls.mjs",
     "check:bindings": "node tools/check-bindings.mjs src",
     "check:shell": "node --check shell/main.js && node --check shell/preload.js && node --check shell/local-server.js && node --check shell/local/bridge.js && node --check shell/local/settings.js && node --check shell/local/store.js && node --check shell/local/engine.js && node --check shell/local/pgn.js && node --check tools/serve-local.js",
-    "check:uci": "tsc --strict --target ES2022 --module nodenext --moduleResolution nodenext --outDir dist/uci-check tools/uci-session-check.ts && node dist/uci-check/tools/uci-session-check.js",
+    "check:uci": "tsc -p tools/tsconfig.uci.json && node dist/uci-check/tools/uci-session-check.js",
     "check": "npm run check:signals && npm run check:bindings && npm run check:uci && npm run check:shell && npm run lint && tsc -p tsconfig.app.json --noEmit && tsc -p tsconfig.spec.json --noEmit",
     "lint": "ng lint",
     "assets:pieces": "node tools/fetch-lichess-pieces.mjs",
     "assets:boards": "node tools/fetch-lichess-boards.mjs",
     "assets": "npm run assets:pieces && npm run assets:boards",
-    "engine": "node tools/fetch-engine.mjs"
+    "engine": "node tools/fetch-engine.mjs",
+    "check:format": "prettier --check \"src/**/*.{ts,scss,css}\" \"tools/*.mjs\" \"shell/**/*.js\""
   },
   "devDependencies": {
     "@angular/build": "^21.2.29",
