@@ -1,4 +1,14 @@
-import { Component, DestroyRef, HostListener, computed, effect, inject, signal, untracked } from '@angular/core';
+import {
+	Component,
+	DestroyRef,
+	HostListener,
+	Injector,
+	computed,
+	effect,
+	inject,
+	signal,
+	untracked,
+} from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { NavigationEnd, NavigationStart, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { AuthService } from '../../core/services/auth.service';
@@ -23,6 +33,7 @@ import { PREMOVED } from '../../core/config/premoved';
 import { SessionService } from '../../core/auth/session.service';
 import { UnlockPrompt } from '../../core/auth/unlock-prompt.service';
 import { UnlockBarComponent } from '../unlock-bar/unlock-bar.component';
+import { AgentBridgeService } from '../../core/agent/agent-bridge.service';
 
 interface RailTooltip {
 	readonly text: string;
@@ -170,6 +181,19 @@ export class MainLayoutComponent {
 
 		effect(() => {
 			document.body.style.overflow = this.drawerVisible() ? 'hidden' : '';
+		});
+
+		// Read ahead, so Drill and History open on a repertoire that is already parsed.
+		const injector = inject(Injector);
+		const bridge = inject(AgentBridgeService);
+		effect((onCleanup) => {
+			if ((this.auth.isLoggedIn() && !this.locked()) || bridge.backup()?.root != null) {
+				const timer = setTimeout(async () => {
+					const { RepertoireLinesService } = await import('../../core/drill/repertoire-lines.service');
+					void injector.get(RepertoireLinesService).ensure();
+				}, 1000);
+				onCleanup(() => clearTimeout(timer));
+			}
 		});
 	}
 
