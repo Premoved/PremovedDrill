@@ -128,8 +128,8 @@ body {
 	--gem-1: var(--line-red);
 	--gem-2: var(--line-yellow);
 	--gem-3: #a6d9ba;
-	--gem-4: #3f9e70;
-	--gem-5: var(--logo-base-color);
+	--gem-4: var(--logo-accent-color);
+	--gem-5: #4fd98a;
 }
 
 html,
