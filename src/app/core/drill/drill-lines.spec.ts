@@ -11,7 +11,7 @@ import {
 } from './drill-lines';
 
 function collection(id: number, color: 'w' | 'b'): DrillCollection {
-	return { key: `c:${id}`, name: 'Repertoire', icon: 'folder', color, local: false };
+	return { key: `c:${id}`, name: 'Repertoire', icon: 'folder', color, local: false, cloudKey: null };
 }
 
 function item(id: number, pgn: string, itemType: ItemType = 'MAIN_LINE', sortOrder = 0): DrillEntry {

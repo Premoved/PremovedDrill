@@ -1,37 +1,51 @@
 <div class="home-page">
-	<header class="hero">
-		<h1 class="hero-title">Welcome to PremovedDrill!</h1>
+	<div class="home-top">
+		<header class="hero">
+			<h1 class="hero-title">Welcome to PremovedDrill!</h1>
 
-		<div class="hero-body">
-			<p>
-				PremovedDrill is a free chess trainer for your opening repertoire. It enables you to play through the lines of
-				your repertoire and learn them by simple repetition.
-			</p>
-			<p>
-				Your Drill repertoire is synced between the Premoved apps: both PremovedPrep and PremovedDrill use the same
-				repertoire files.
-			</p>
-		</div>
-	</header>
+			<div class="hero-body">
+				<p>
+					PremovedDrill is a free chess trainer for your opening repertoire.<br />
+					It enables you to memorize your repertoire lines through a <span class="no-break">2-step</span> process:
+				</p>
+				<ul class="hero-steps">
+					<li>
+						a <span class="accent-word">Drill</span>, where you play through the lines of your repertoire from the
+						beginning to the end and learn them by simple repetition;
+					</li>
+					<li>
+						a <span class="accent-word">Bucket</span>, where you add up your drilled lines and exercise them by spaced
+						repetition.
+					</li>
+				</ul>
+			</div>
+		</header>
 
-	<nav class="tiles" aria-label="Main sections">
-		<a class="tile" routerLink="/drill">
-			<app-drill-bit-logo class="tile-icon"></app-drill-bit-logo>
-			<span class="tile-title">Drill</span>
-			<span class="tile-desc">Play through the lines of your repertoire.</span>
-		</a>
+		<nav class="tiles" aria-label="Main sections">
+			<a class="tile" routerLink="/drill">
+				<app-drill-bit-logo class="tile-icon"></app-drill-bit-logo>
+				<span class="tile-title">Drill</span>
+				<span class="tile-desc">Play through the lines of your repertoire.</span>
+			</a>
 
-		<a class="tile" routerLink="/history">
-			<app-drill-history-logo class="tile-icon"></app-drill-history-logo>
-			<span class="tile-title">History</span>
-			<span class="tile-desc">Keep track of your drilled collections.</span>
-		</a>
-		<a class="tile" routerLink="/repertoire">
-			<app-drill-rook-logo class="tile-icon"></app-drill-rook-logo>
-			<span class="tile-title">Repertoire</span>
-			<span class="tile-desc">Your repertoire collections, the same as in PremovedPrep.</span>
-		</a>
-	</nav>
+			<a class="tile" routerLink="/bucket">
+				<app-drill-bucket-logo class="tile-icon"></app-drill-bucket-logo>
+				<span class="tile-title">Bucket</span>
+				<span class="tile-desc">Polish the lines you drilled, at spaced intervals.</span>
+			</a>
+
+			<a class="tile" routerLink="/history">
+				<app-drill-history-logo class="tile-icon"></app-drill-history-logo>
+				<span class="tile-title">History</span>
+				<span class="tile-desc">Keep track of your drilled collections.</span>
+			</a>
+			<a class="tile" routerLink="/repertoire">
+				<app-drill-rook-logo class="tile-icon"></app-drill-rook-logo>
+				<span class="tile-title">Repertoire</span>
+				<span class="tile-desc">Your repertoire collections, synced with PremovedPrep.</span>
+			</a>
+		</nav>
+	</div>
 
 	<section class="guide" aria-label="Guide">
 		<div class="guide-grid">
@@ -59,7 +73,7 @@
 					<p class="guide-intro">
 						A drill is a training session of one or more main-line files of your repertoire. The main idea behind a
 						drill is to play through the lines of your repertoire, from the beginning to the end, and simply repeat them
-						until you memorize them.
+						until you memorize them (until each line is played once without a mistake).
 					</p>
 
 					<ul class="guide-list">
@@ -84,6 +98,49 @@
 							is played without a mistake once.
 						</li>
 						<li>You can pause a Drill any time and resume where you left it.</li>
+						<li>
+							Each drilled line is marked with a specific colour: green (completed without a mistake), yellow (with 1 or
+							2 mistakes), red (with 3 or more), grey (not played yet). Mistakes add up over all the rounds of the
+							drill.
+						</li>
+					</ul>
+				</section>
+
+				<section class="guide-section" id="bucket">
+					<h3 class="guide-heading">
+						<app-drill-bucket-logo class="guide-mark"></app-drill-bucket-logo>
+						<span>How the Bucket works</span>
+					</h3>
+					<p class="guide-intro">
+						Drilling digs your lines out of the repertoire as rough stones. The Bucket is where you polish them into
+						gems, again and again, at spaced intervals.
+					</p>
+
+					<ul class="guide-list">
+						<li>
+							Press New bucket and choose one or more collections with drilled lines, for White, Black or both. The
+							bucket holds the lines you have drilled in them.
+						</li>
+						<li>
+							Each line has a level: Raw, Rough, Cut, Polished or Gem. A line starts from its colour in your drills: red
+							is Raw, yellow Rough, green Cut.
+						</li>
+						<li>
+							Press Polish to play the lines that are due. Each line is played until the first mistake, moving it up in
+							the bucket among the Raw, or correctly until the end, moving it down to the next level.
+						</li>
+						<li>
+							After a mistake, play the right move, then Continue with the next line or Stop. A link opens the position
+							in your repertoire.
+						</li>
+						<li>
+							A finer line rests longer: it sits out more rounds before it is dull and due again. Raw comes back in
+							every round, Rough after 1 round, Cut after 3, Polished after 7 and Gem after 15.
+						</li>
+						<li>
+							A line has the same level in all your buckets, so polishing it in one bucket counts in the others too. A
+							mistake on the line in a drill sends it back to Raw.
+						</li>
 					</ul>
 				</section>
 

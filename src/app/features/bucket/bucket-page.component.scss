@@ -1,0 +1,138 @@
+// No icon in a bucket card: its info takes the whole width, so the bar does too.
+.bucket-open {
+	grid-template-columns: minmax(0, 1fr);
+}
+
+.bucket-info {
+	display: flex;
+	flex-direction: column;
+	min-width: 0;
+}
+
+.level-bar {
+	display: flex;
+	gap: 3px;
+	height: 10px;
+	margin-top: 14px;
+	border-radius: 999px;
+	background: var(--bg-hover);
+	overflow: hidden;
+}
+
+.level-bar.large {
+	height: 14px;
+	margin-top: 4px;
+}
+
+.level-segment {
+	flex: 0 0 0;
+	min-width: 3px;
+}
+
+.level-legend {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px 22px;
+	margin-top: 10px;
+	font-size: 0.82rem;
+	color: var(--text-muted);
+}
+
+.legend-item {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+}
+
+.legend-item.empty {
+	opacity: 0.55;
+}
+
+.gem-dot {
+	display: inline-block;
+	flex-shrink: 0;
+	width: 10px;
+	height: 10px;
+	border-radius: 3px;
+	transform: rotate(45deg);
+}
+
+@for $level from 1 through 5 {
+	.gem-#{$level} {
+		background: var(--gem-#{$level});
+	}
+}
+
+.levels-key {
+	margin-top: 36px;
+}
+
+.levels-list {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr));
+	gap: 8px 20px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+	font-size: 0.85rem;
+}
+
+.levels-list li {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+}
+
+.level-name {
+	font-weight: 600;
+	color: var(--text-strong);
+}
+
+.level-wait {
+	color: var(--text-muted);
+}
+
+.line-count .gem-dot {
+	align-self: center;
+	margin-right: 2px;
+}
+
+.collection-card.pick {
+	position: relative;
+	cursor: default;
+}
+
+.collection-card.pick input {
+	position: absolute;
+	top: 10px;
+	left: 10px;
+	accent-color: var(--accent-fill);
+}
+
+.collection-card.pick.chosen {
+	border-color: var(--accent-blue);
+	background: color-mix(in srgb, var(--accent-blue) 8%, var(--bg-elevated));
+}
+
+.pick-badges {
+	position: absolute;
+	top: 6px;
+	right: 6px;
+}
+
+.level-bar.large + .level-legend {
+	margin-bottom: 20px;
+}
+
+.side-section h2 {
+	margin: 0 0 10px;
+	font-size: 0.95rem;
+}
+
+.side-section + .side-section {
+	margin-top: 22px;
+}
+
+.round-summary {
+	margin-top: 18px;
+}

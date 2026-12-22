@@ -4,6 +4,7 @@ import { firstValueFrom } from 'rxjs';
 import { SessionService } from '../auth/session.service';
 import { environment } from '../../../environments/environment';
 import { ApiError } from '../interceptors/error.interceptor';
+import { GemRecord, LineMark, RAW, markLine, marksFromList, marksToList, polishGem } from './gems';
 
 // Nothing readable from the repertoire is kept: lines are hashes, collections and entries are ids.
 export interface LineRecord {
@@ -25,12 +26,29 @@ export interface DrillRecord {
 	readonly startedAt: number;
 	readonly playedAt: number;
 	readonly completedAt: number | null;
+	/** Null for a drill made before colours: its done lines count as green. */
+	readonly marks: Readonly<Record<string, LineMark>> | null;
+}
+
+/** A bucket has no name of its own: the page names it after its collections. */
+export interface BucketRecord {
+	readonly id: string;
+	readonly collections: readonly string[];
+	readonly round: number;
+	readonly due: readonly string[];
+	readonly done: readonly string[];
+	readonly createdAt: number;
+	readonly playedAt: number;
+	/** Lines of this round polished with a mistake. */
+	readonly failed: readonly string[];
 }
 
 interface Stored {
 	readonly lines: Record<string, LineRecord>;
 	readonly drills: readonly DrillRecord[];
 	readonly totalMs: number;
+	readonly buckets: readonly BucketRecord[];
+	readonly gems: Record<string, GemRecord>;
 	readonly synced?: boolean;
 }
 
@@ -46,17 +64,39 @@ interface TimeEvent {
 	readonly ms: number;
 }
 
+interface PolishEvent {
+	readonly clientId: string;
+	readonly hash: string;
+	readonly clean: boolean;
+	readonly entry: number;
+	readonly at: number;
+}
+
+interface RoundEvent {
+	readonly clientId: string;
+	readonly hashes: readonly string[];
+	readonly amount: number;
+}
+
 interface Outbox {
 	readonly lines: readonly LineEvent[];
 	readonly time: readonly TimeEvent[];
 	readonly drills: Readonly<Record<string, DrillRecord>>;
 	readonly removed: readonly string[];
+	readonly polished: readonly PolishEvent[];
+	readonly rounds: readonly RoundEvent[];
+	readonly buckets: Readonly<Record<string, BucketRecord>>;
+	readonly removedBuckets: readonly string[];
 }
+
+type WireDrill = Omit<DrillRecord, 'marks'> & { readonly marks: readonly string[] | null };
 
 interface ServerState {
 	readonly lines: Record<string, LineRecord>;
-	readonly drills: readonly DrillRecord[];
+	readonly drills: readonly WireDrill[];
 	readonly totalMs: number;
+	readonly buckets?: readonly BucketRecord[];
+	readonly gems?: Record<string, GemRecord>;
 }
 
 const KEY_PREFIX = 'premoveddrill.progress.';
@@ -65,10 +105,22 @@ const GUEST = 'guest';
 const MAX_COMPLETED = 100;
 const MAX_SENT = 1000;
 const MAX_TIME_STEP_MS = 3_600_000;
+const MAX_LINES = 5000;
+const MAX_ROUND_STEP = 30;
 const FLUSH_DELAY_MS = 2000;
 const RETRY_MS = 30_000;
-const EMPTY: Stored = { lines: {}, drills: [], totalMs: 0 };
-const NO_OUTBOX: Outbox = { lines: [], time: [], drills: {}, removed: [] };
+export const MAX_BUCKETS = 50;
+const EMPTY: Stored = { lines: {}, drills: [], totalMs: 0, buckets: [], gems: {} };
+const NO_OUTBOX: Outbox = {
+	lines: [],
+	time: [],
+	drills: {},
+	removed: [],
+	polished: [],
+	rounds: [],
+	buckets: {},
+	removedBuckets: [],
+};
 
 // An account's progress syncs with the server; without one it stays here and is never sent.
 @Injectable({ providedIn: 'root' })
@@ -82,6 +134,8 @@ export class DrillProgressStore {
 	readonly lines = computed(() => this.state().lines);
 	readonly drills = computed(() => this.state().drills);
 	readonly totalMs = computed(() => this.state().totalMs);
+	readonly buckets = computed(() => this.state().buckets);
+	readonly gems = computed(() => this.state().gems);
 
 	private flushing = false;
 	private timer: ReturnType<typeof setTimeout> | null = null;
@@ -127,8 +181,89 @@ export class DrillProgressStore {
 		this.update((stored) => ({
 			...stored,
 			lines: { ...stored.lines, [hash]: playLine(stored.lines[hash], clean, now) },
+			gems: clean ? stored.gems : backToRaw(stored.gems, hash, now),
 		}));
 		this.send((outbox) => ({ ...outbox, lines: [...outbox.lines, { clientId: newId(), hash, clean, at: now }] }));
+	}
+
+	markLine(drillId: string, hash: string, firstInAttempt: boolean): void {
+		const drill = this.drill(drillId);
+		if (!drill) {
+			return;
+		}
+		const marks = drill.marks ?? {};
+		this.saveDrill(drillId, { marks: { ...marks, [hash]: markLine(marks[hash], firstInAttempt) } });
+	}
+
+	bucket(id: string): BucketRecord | null {
+		return this.buckets().find((bucket) => bucket.id === id) ?? null;
+	}
+
+	createBucket(collections: readonly string[]): BucketRecord | null {
+		if (this.buckets().length >= MAX_BUCKETS || collections.length === 0) {
+			return null;
+		}
+		const now = Date.now();
+		const bucket: BucketRecord = {
+			id: newId(),
+			collections: [...collections],
+			round: 0,
+			due: [],
+			done: [],
+			createdAt: now,
+			playedAt: now,
+			failed: [],
+		};
+		this.update((stored) => ({ ...stored, buckets: [...stored.buckets, bucket] }));
+		this.send((outbox) => ({ ...outbox, buckets: { ...outbox.buckets, [bucket.id]: bucket } }));
+		return bucket;
+	}
+
+	saveBucket(id: string, change: Partial<Omit<BucketRecord, 'id' | 'collections'>>): void {
+		this.update((stored) => ({
+			...stored,
+			buckets: stored.buckets.map((bucket) => (bucket.id === id ? { ...bucket, ...change } : bucket)),
+		}));
+		const saved = this.bucket(id);
+		if (saved) {
+			this.send((outbox) => ({ ...outbox, buckets: { ...outbox.buckets, [id]: saved } }));
+		}
+	}
+
+	removeBucket(id: string): void {
+		this.update((stored) => ({ ...stored, buckets: stored.buckets.filter((bucket) => bucket.id !== id) }));
+		this.send((outbox) => {
+			const buckets = { ...outbox.buckets };
+			delete buckets[id];
+			return { ...outbox, buckets, removedBuckets: [...outbox.removedBuckets, id] };
+		});
+	}
+
+	/** entry: the level a line never polished starts at, from its colours in the drills. */
+	polish(hash: string, clean: boolean, entry: number): void {
+		const now = Date.now();
+		this.update((stored) => ({
+			...stored,
+			gems: { ...stored.gems, [hash]: polishGem(stored.gems[hash], clean, entry, now) },
+		}));
+		this.send((outbox) => ({
+			...outbox,
+			polished: [...outbox.polished, { clientId: newId(), hash, clean, entry, at: now }],
+		}));
+	}
+
+	/** The lines of a bucket that sat out a round, or several rounds when none was due. */
+	waited(hashes: readonly string[], rounds: number): void {
+		const known = hashes.filter((hash) => this.gems()[hash]).slice(0, MAX_LINES);
+		if (known.length === 0 || rounds <= 0) {
+			return;
+		}
+		this.update((stored) => ({ ...stored, gems: addWait(stored.gems, known, rounds) }));
+		const steps: RoundEvent[] = [];
+		for (let left = rounds; left > 0; left -= MAX_ROUND_STEP) {
+			steps.push({ clientId: newId(), hashes: known, amount: Math.min(left, MAX_ROUND_STEP) });
+		}
+		this.send((outbox) => ({ ...outbox, rounds: [...outbox.rounds, ...steps] }));
 	}
 
 	startDrill(collectionKey: string, entries: readonly string[]): DrillRecord {
@@ -144,6 +279,7 @@ export class DrillProgressStore {
 			startedAt: now,
 			playedAt: now,
 			completedAt: null,
+			marks: {},
 		};
 		this.update((stored) => ({ ...stored, drills: [drill, ...stored.drills] }));
 		this.send((outbox) => ({ ...outbox, drills: { ...outbox.drills, [drill.id]: drill } }));
@@ -217,7 +353,17 @@ export class DrillProgressStore {
 		for (const drill of stored.drills) {
 			drills[drill.id] = drill;
 		}
-		saveOutbox(owner, { ...outbox, lines: [...lines, ...outbox.lines], time: [...time, ...outbox.time], drills });
+		const buckets = { ...outbox.buckets };
+		for (const bucket of stored.buckets) {
+			buckets[bucket.id] = bucket;
+		}
+		saveOutbox(owner, {
+			...outbox,
+			lines: [...lines, ...outbox.lines],
+			time: [...time, ...outbox.time],
+			drills,
+			buckets,
+		});
 		this.update((current) => ({ ...current, synced: true }));
 	}
 
@@ -238,18 +384,27 @@ export class DrillProgressStore {
 		}
 		this.flushing = true;
 		const sending = loadOutbox(owner);
-		const lines = sending.lines.slice(0, MAX_SENT);
-		const time = sending.time.slice(0, MAX_SENT);
-		const drills = Object.values(sending.drills).slice(0, 200);
-		const removed = sending.removed.slice(0, 200);
+		const sent: Sent = {
+			lines: sending.lines.slice(0, MAX_SENT),
+			time: sending.time.slice(0, MAX_SENT),
+			drills: Object.values(sending.drills).slice(0, 200),
+			removed: sending.removed.slice(0, 200),
+			polished: sending.polished.slice(0, MAX_SENT),
+			rounds: sending.rounds.slice(0, 50),
+			buckets: Object.values(sending.buckets).slice(0, 50),
+			removedBuckets: sending.removedBuckets.slice(0, 50),
+		};
 		try {
 			const server = await firstValueFrom(
-				this.http.post<ServerState>(`${environment.apiBaseUrl}/drill/sync`, { lines, time, drills, removed }),
+				this.http.post<ServerState>(`${environment.apiBaseUrl}/drill/sync`, {
+					...sent,
+					drills: sent.drills.map(toWire),
+				}),
 			);
 			if (this.owner() !== owner) {
 				return;
 			}
-			const left = withoutSent(loadOutbox(owner), lines, time, drills, removed);
+			const left = withoutSent(loadOutbox(owner), sent);
 			saveOutbox(owner, left);
 			this.update(() => ({ ...withPending(server, left), synced: true }));
 			if (hasPending(left)) {
@@ -259,7 +414,7 @@ export class DrillProgressStore {
 			// Refused as malformed, it would be refused forever: dropped rather than blocking what follows.
 			const status = error instanceof ApiError ? error.status : 0;
 			if (status === 400) {
-				saveOutbox(owner, withoutSent(loadOutbox(owner), lines, time, drills, removed));
+				saveOutbox(owner, withoutSent(loadOutbox(owner), sent));
 			} else if (status !== 401 && status !== 403) {
 				this.schedule(RETRY_MS);
 			}
@@ -298,44 +453,151 @@ function mergeDrill(before: DrillRecord | undefined, incoming: DrillRecord): Dri
 		startedAt: Math.min(before.startedAt, incoming.startedAt),
 		playedAt: Math.max(before.playedAt, incoming.playedAt),
 		completedAt: before.completedAt ?? incoming.completedAt,
+		marks: mergeMarks(before.marks, incoming.marks),
 	};
 }
 
+/** Counts only grow within a drill: the larger of the two pages is the true one. */
+function mergeMarks(
+	before: Readonly<Record<string, LineMark>> | null,
+	incoming: Readonly<Record<string, LineMark>> | null,
+): Readonly<Record<string, LineMark>> | null {
+	if (!before || !incoming) {
+		return before ?? incoming;
+	}
+	const marks: Record<string, LineMark> = { ...before };
+	for (const [hash, mark] of Object.entries(incoming)) {
+		const known = marks[hash];
+		marks[hash] = known
+			? { mistakes: Math.max(known.mistakes, mark.mistakes), rounds: Math.max(known.rounds, mark.rounds) }
+			: mark;
+	}
+	return marks;
+}
+
+/** A later round replaces an earlier one; within one round, polished lines stay polished. */
+function mergeBucket(before: BucketRecord | undefined, incoming: BucketRecord): BucketRecord {
+	if (!before) {
+		return incoming;
+	}
+	const createdAt = Math.min(before.createdAt, incoming.createdAt);
+	const playedAt = Math.max(before.playedAt, incoming.playedAt);
+	if (incoming.round !== before.round) {
+		const later = incoming.round > before.round ? incoming : before;
+		return { ...later, collections: before.collections, createdAt, playedAt, failed: later.failed ?? [] };
+	}
+	return {
+		...before,
+		due: [...new Set([...before.due, ...incoming.due])],
+		done: [...new Set([...before.done, ...incoming.done])],
+		failed: [...new Set([...(before.failed ?? []), ...(incoming.failed ?? [])])],
+		createdAt,
+		playedAt,
+	};
+}
+
+function backToRaw(gems: Record<string, GemRecord>, hash: string, at: number): Record<string, GemRecord> {
+	const gem = gems[hash];
+	return gem && gem.at < at
+		? { ...gems, [hash]: { level: RAW, waited: 0, at: gem.at, lapses: (gem.lapses ?? 0) + 1 } }
+		: gems;
+}
+
+function addWait(
+	gems: Record<string, GemRecord>,
+	hashes: readonly string[],
+	rounds: number,
+): Record<string, GemRecord> {
+	const next = { ...gems };
+	for (const hash of hashes) {
+		const gem = next[hash];
+		if (gem) {
+			next[hash] = { ...gem, waited: Math.min(gem.waited + rounds, 1000) };
+		}
+	}
+	return next;
+}
+
+function toWire(drill: DrillRecord): WireDrill {
+	return { ...drill, marks: drill.marks ? marksToList(drill.marks) : null };
+}
+
+function fromWire(drill: WireDrill): DrillRecord {
+	return { ...drill, marks: marksFromList(drill.marks) };
+}
+
 function withPending(server: ServerState, outbox: Outbox): Stored {
+	let gems: Record<string, GemRecord> = { ...(server.gems ?? {}) };
 	const lines = { ...server.lines };
 	for (const event of outbox.lines) {
 		lines[event.hash] = playLine(lines[event.hash], event.clean, event.at);
+		if (!event.clean) {
+			gems = backToRaw(gems, event.hash, event.at);
+		}
+	}
+	for (const event of [...outbox.polished].sort((a, b) => a.at - b.at)) {
+		gems[event.hash] = polishGem(gems[event.hash], event.clean, event.entry, event.at);
+	}
+	for (const event of outbox.rounds) {
+		gems = addWait(gems, event.hashes, event.amount);
 	}
 	const removed = new Set(outbox.removed);
-	const byId = new Map(server.drills.map((drill) => [drill.id, drill]));
+	const byId = new Map(server.drills.map((drill) => [drill.id, fromWire(drill)]));
 	for (const drill of Object.values(outbox.drills)) {
 		byId.set(drill.id, mergeDrill(byId.get(drill.id), drill));
 	}
 	const drills = [...byId.values()].filter((drill) => !removed.has(drill.id)).sort((a, b) => b.playedAt - a.playedAt);
+	const removedBuckets = new Set(outbox.removedBuckets);
+	const bucketsById = new Map(
+		(server.buckets ?? []).map((bucket) => [bucket.id, { ...bucket, failed: bucket.failed ?? [] }]),
+	);
+	for (const bucket of Object.values(outbox.buckets)) {
+		bucketsById.set(bucket.id, mergeBucket(bucketsById.get(bucket.id), bucket));
+	}
+	const buckets = [...bucketsById.values()]
+		.filter((bucket) => !removedBuckets.has(bucket.id))
+		.sort((a, b) => a.createdAt - b.createdAt);
 	const pendingMs = outbox.time.reduce((sum, step) => sum + step.ms, 0);
-	return { lines, drills: keepCompleted(drills), totalMs: server.totalMs + pendingMs };
+	return { lines, drills: keepCompleted(drills), totalMs: server.totalMs + pendingMs, buckets, gems };
 }
 
-function withoutSent(
-	outbox: Outbox,
-	lines: readonly LineEvent[],
-	time: readonly TimeEvent[],
-	drills: readonly DrillRecord[],
-	removed: readonly string[],
-): Outbox {
-	const sentEvents = new Set([...lines, ...time].map((event) => event.clientId));
-	const left = { ...outbox.drills };
-	for (const drill of drills) {
-		if (left[drill.id] && JSON.stringify(left[drill.id]) === JSON.stringify(drill)) {
-			delete left[drill.id];
+interface Sent {
+	readonly lines: readonly LineEvent[];
+	readonly time: readonly TimeEvent[];
+	readonly drills: readonly DrillRecord[];
+	readonly removed: readonly string[];
+	readonly polished: readonly PolishEvent[];
+	readonly rounds: readonly RoundEvent[];
+	readonly buckets: readonly BucketRecord[];
+	readonly removedBuckets: readonly string[];
+}
+
+function withoutSent(outbox: Outbox, sent: Sent): Outbox {
+	const sentEvents = new Set(
+		[...sent.lines, ...sent.time, ...sent.polished, ...sent.rounds].map((event) => event.clientId),
+	);
+	const drills = { ...outbox.drills };
+	for (const drill of sent.drills) {
+		if (drills[drill.id] && JSON.stringify(drills[drill.id]) === JSON.stringify(drill)) {
+			delete drills[drill.id];
 		}
 	}
-	const sentRemovals = new Set(removed);
+	const buckets = { ...outbox.buckets };
+	for (const bucket of sent.buckets) {
+		if (buckets[bucket.id] && JSON.stringify(buckets[bucket.id]) === JSON.stringify(bucket)) {
+			delete buckets[bucket.id];
+		}
+	}
+	const sentRemovals = new Set([...sent.removed, ...sent.removedBuckets]);
 	return {
 		lines: outbox.lines.filter((event) => !sentEvents.has(event.clientId)),
 		time: outbox.time.filter((event) => !sentEvents.has(event.clientId)),
-		drills: left,
+		drills,
 		removed: outbox.removed.filter((id) => !sentRemovals.has(id)),
+		polished: outbox.polished.filter((event) => !sentEvents.has(event.clientId)),
+		rounds: outbox.rounds.filter((event) => !sentEvents.has(event.clientId)),
+		buckets,
+		removedBuckets: outbox.removedBuckets.filter((id) => !sentRemovals.has(id)),
 	};
 }
 
@@ -344,7 +606,11 @@ function hasPending(outbox: Outbox): boolean {
 		outbox.lines.length > 0 ||
 		outbox.time.length > 0 ||
 		Object.keys(outbox.drills).length > 0 ||
-		outbox.removed.length > 0
+		outbox.removed.length > 0 ||
+		outbox.polished.length > 0 ||
+		outbox.rounds.length > 0 ||
+		Object.keys(outbox.buckets).length > 0 ||
+		outbox.removedBuckets.length > 0
 	);
 }
 
@@ -387,8 +653,14 @@ function load(owner: string): Stored {
 			: 0;
 		return {
 			lines: parsed.lines && typeof parsed.lines === 'object' ? parsed.lines : {},
-			drills: Array.isArray(parsed.drills) ? parsed.drills.filter(isDrill) : [],
+			drills: Array.isArray(parsed.drills)
+				? parsed.drills.filter(isDrill).map((drill) => ({ ...drill, marks: drill.marks ?? null }))
+				: [],
 			totalMs: typeof parsed.totalMs === 'number' ? parsed.totalMs : fromSessions,
+			buckets: Array.isArray(parsed.buckets)
+				? parsed.buckets.filter(isBucket).map((bucket) => ({ ...bucket, failed: bucket.failed ?? [] }))
+				: [],
+			gems: parsed.gems && typeof parsed.gems === 'object' ? parsed.gems : {},
 			synced: parsed.synced === true,
 		};
 	} catch {
@@ -404,6 +676,17 @@ function isDrill(value: unknown): value is DrillRecord {
 		typeof drill.collectionKey === 'string' &&
 		Array.isArray(drill.entries) &&
 		Array.isArray(drill.done)
+	);
+}
+
+function isBucket(value: unknown): value is BucketRecord {
+	const bucket = value as BucketRecord;
+	return (
+		!!bucket &&
+		typeof bucket.id === 'string' &&
+		Array.isArray(bucket.collections) &&
+		Array.isArray(bucket.due) &&
+		Array.isArray(bucket.done)
 	);
 }
 
@@ -423,6 +706,10 @@ function loadOutbox(owner: string): Outbox {
 			time: Array.isArray(parsed?.time) ? parsed.time : [],
 			drills: parsed?.drills && typeof parsed.drills === 'object' ? parsed.drills : {},
 			removed: Array.isArray(parsed?.removed) ? parsed.removed : [],
+			polished: Array.isArray(parsed?.polished) ? parsed.polished : [],
+			rounds: Array.isArray(parsed?.rounds) ? parsed.rounds : [],
+			buckets: parsed?.buckets && typeof parsed.buckets === 'object' ? parsed.buckets : {},
+			removedBuckets: Array.isArray(parsed?.removedBuckets) ? parsed.removedBuckets : [],
 		};
 	} catch {
 		return NO_OUTBOX;

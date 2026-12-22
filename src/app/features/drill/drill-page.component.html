@@ -57,31 +57,43 @@
 					<div class="drill-cards">
 						@for (drill of inProgress(); track drill.record.id) {
 							<article class="drill-card">
-								<app-collection-icon
-									class="mark"
-									[icon]="drill.group?.collection?.icon ?? 'folder'"
-								></app-collection-icon>
-								<div class="drill-info">
-									<h3>{{ drill.group?.collection?.name ?? 'Collection not found' }}</h3>
-									<p class="meta">
-										@if (drill.group) {
-											<span>{{ drill.group.collection.color === 'w' ? 'White' : 'Black' }}</span>
+								<button
+									type="button"
+									class="card-open"
+									[attr.aria-label]="'Open ' + (drill.group?.collection?.name ?? 'this drill')"
+									(click)="openDetail(drill)"
+								>
+									<app-collection-icon
+										class="mark"
+										[icon]="drill.group?.collection?.icon ?? 'folder'"
+									></app-collection-icon>
+									<span class="drill-info">
+										<span class="drill-title">
+											<span class="drill-name">{{ drill.group?.collection?.name ?? 'Collection not found' }}</span>
+											@if (local.embedded() && drill.group) {
+												<app-storage-badges
+													[device]="drill.group.collection.local"
+													[cloud]="!drill.group.collection.local || drill.group.collection.cloudKey !== null"
+												/>
+											}
+										</span>
+										<span class="meta">
+											@if (drill.group) {
+												<span>{{ drill.group.collection.color === 'w' ? 'White' : 'Black' }}</span>
+												<span aria-hidden="true">&middot;</span>
+											}
+											<span>{{ drill.entriesLabel }}</span>
+										</span>
+										<ng-container
+											*ngTemplateOutlet="colourBar; context: { $implicit: drill.counts, total: drill.lines.length }"
+										></ng-container>
+										<span class="meta">
+											<span>{{ drill.done }} / {{ linesLabel(drill.lines.length) }}</span>
 											<span aria-hidden="true">&middot;</span>
-										}
-										<span>{{ drill.entriesLabel }}</span>
-									</p>
-									<div class="progress" aria-hidden="true">
-										<div
-											class="progress-fill"
-											[style.width.%]="drill.lines.length ? (drill.done / drill.lines.length) * 100 : 0"
-										></div>
-									</div>
-									<p class="meta">
-										<span>{{ drill.done }} / {{ linesLabel(drill.lines.length) }}</span>
-										<span aria-hidden="true">&middot;</span>
-										<span>{{ formatDate(drill.record.playedAt) }}</span>
-									</p>
-								</div>
+											<span>{{ formatDate(drill.record.playedAt) }}</span>
+										</span>
+									</span>
+								</button>
 								<div class="drill-actions">
 									<button
 										type="button"
@@ -121,18 +133,36 @@
 					<ul class="completed-list">
 						@for (drill of completed(); track drill.record.id) {
 							<li class="completed-row">
-								<app-collection-icon
-									class="mark small"
-									[icon]="drill.group?.collection?.icon ?? 'folder'"
-								></app-collection-icon>
-								<div class="completed-info">
-									<span class="name">{{ drill.group?.collection?.name ?? 'Collection not found' }}</span>
-									<span class="meta">
-										<span>{{ drill.entriesLabel }}</span> &middot;
-										<span>{{ linesLabel(drill.lines.length) }}</span> &middot;
-										<span>{{ formatTime(drill.record.ms) }}</span>
+								<button
+									type="button"
+									class="row-open"
+									[attr.aria-label]="'Open ' + (drill.group?.collection?.name ?? 'this drill')"
+									(click)="openDetail(drill)"
+								>
+									<app-collection-icon
+										class="mark small"
+										[icon]="drill.group?.collection?.icon ?? 'folder'"
+									></app-collection-icon>
+									<span class="completed-info">
+										<span class="drill-title">
+											<span class="name">{{ drill.group?.collection?.name ?? 'Collection not found' }}</span>
+											@if (local.embedded() && drill.group) {
+												<app-storage-badges
+													[device]="drill.group.collection.local"
+													[cloud]="!drill.group.collection.local || drill.group.collection.cloudKey !== null"
+												/>
+											}
+										</span>
+										<span class="meta">
+											<span>{{ drill.entriesLabel }}</span> &middot;
+											<span>{{ linesLabel(drill.lines.length) }}</span> &middot;
+											<span>{{ formatTime(drill.record.ms) }}</span>
+										</span>
+										<ng-container
+											*ngTemplateOutlet="colourBar; context: { $implicit: drill.counts, total: drill.lines.length }"
+										></ng-container>
 									</span>
-								</div>
+								</button>
 								<span class="date">{{ formatDate(drill.record.completedAt ?? drill.record.playedAt) }}</span>
 								<button type="button" class="secondary" [disabled]="!drill.group" (click)="again(drill)">
 									Drill again
@@ -142,6 +172,148 @@
 					</ul>
 				}
 			</section>
+		}
+	</div>
+} @else if (view() === 'detail') {
+	<div class="drill-page wide detail-view">
+		<header class="page-header">
+			<div class="title-row">
+				<button type="button" class="icon-btn" title="Back" aria-label="Back" (click)="backToDashboard()">
+					<!-- Boxicons v3.0.8 - https://boxicons.com -->
+					<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+						<path d="M21 11H6.41l5.3-5.29-1.42-1.42L2.59 12l7.7 7.71 1.42-1.42L6.41 13H21z" />
+					</svg>
+				</button>
+				<h1>Drill</h1>
+			</div>
+		</header>
+
+		@if (detail(); as drill) {
+			<div class="collection-head">
+				<app-collection-icon class="head-icon" [icon]="drill.group?.collection?.icon ?? 'folder'"></app-collection-icon>
+				<div class="head-text">
+					<h2 class="head-name">
+						<span>{{ drill.group?.collection?.name ?? 'Collection not found' }}</span>
+						@if (local.embedded() && drill.group) {
+							<app-storage-badges
+								[device]="drill.group.collection.local"
+								[cloud]="!drill.group.collection.local || drill.group.collection.cloudKey !== null"
+							/>
+						}
+					</h2>
+					<span class="meta">
+						@if (drill.group) {
+							<span>{{ drill.group.collection.color === 'w' ? 'White' : 'Black' }}</span>
+							<span aria-hidden="true">&middot;</span>
+						}
+						<span>{{ drill.entriesLabel }}</span>
+						<span aria-hidden="true">&middot;</span>
+						<span>{{ drill.record.completedAt === null ? 'In progress' : 'Completed' }}</span>
+						<span aria-hidden="true">&middot;</span>
+						<span>{{ formatTime(drill.record.ms) }}</span>
+					</span>
+				</div>
+				<div class="drill-actions">
+					@if (drill.record.completedAt === null) {
+						<button
+							type="button"
+							class="primary"
+							[disabled]="!drill.group || drill.lines.length <= drill.done"
+							(click)="resume(drill)"
+						>
+							Resume
+						</button>
+					} @else {
+						<button type="button" class="secondary" [disabled]="!drill.group" (click)="again(drill)">
+							Drill again
+						</button>
+					}
+				</div>
+			</div>
+
+			<ng-container
+				*ngTemplateOutlet="colourBar; context: { $implicit: drill.counts, total: drill.lines.length, large: true }"
+			></ng-container>
+
+			<div class="colour-filters" role="group" aria-label="Show lines">
+				<button
+					type="button"
+					class="chip"
+					[class.active]="filter() === null"
+					[attr.aria-pressed]="filter() === null"
+					(click)="setFilter(null)"
+				>
+					All <span class="chip-count">{{ drill.lines.length }}</span>
+				</button>
+				@for (colour of colourOrder; track colour) {
+					<button
+						type="button"
+						class="chip"
+						[class.active]="filter() === colour"
+						[attr.aria-pressed]="filter() === colour"
+						(click)="setFilter(colour)"
+					>
+						<span [class]="'dot dot-' + colour" aria-hidden="true"></span>
+						{{ colourLabels[colour] }}
+						<span class="chip-count">{{ drill.counts[colour] }}</span>
+					</button>
+				}
+			</div>
+
+			@if (drill.record.marks === null) {
+				<p class="muted">Drilled before colours: completed lines show as green.</p>
+			}
+
+			<section class="line-list" aria-label="Lines">
+				@for (group of detailEntries(); track group.entry.key) {
+					<div class="line-group">
+						<h3 class="line-group-head">
+							<span class="number">{{ group.entry.number }}</span>
+							@if (group.entry.fields.white || group.entry.fields.black) {
+								<span class="players"
+									>{{ group.entry.fields.white ?? '?' }} &ndash; {{ group.entry.fields.black ?? '?' }}</span
+								>
+							}
+							<span class="opening">{{ group.entry.opening }}</span>
+						</h3>
+						<ul class="line-rows">
+							@for (row of group.rows; track row.line.key) {
+								<li class="line-row">
+									<span
+										[class]="'dot dot-' + row.colour"
+										role="img"
+										[attr.aria-label]="colourLabels[row.colour]"
+									></span>
+									<span class="line-moves">{{ row.moves }}</span>
+									<span class="line-mark">{{ markLabel(row.mark) }}</span>
+									<a
+										class="line-link"
+										[href]="row.href"
+										title="Open in your repertoire"
+										aria-label="Open in your repertoire"
+										(click)="openLine($event, row.href)"
+									>
+										<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+											<!-- Boxicons v3.0.8 - https://boxicons.com -->
+											<path
+												d="M19 19H5V5h7V3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2v-7h-2zM14 3v2h3.59l-9.83 9.83 1.41 1.41L19 6.41V10h2V3z"
+											/>
+										</svg>
+									</a>
+								</li>
+							}
+						</ul>
+					</div>
+				} @empty {
+					<p class="muted">No lines.</p>
+				}
+			</section>
+
+			<div class="detail-actions">
+				<button type="button" class="quiet" (click)="remove(drill)">Remove this drill</button>
+			</div>
+		} @else {
+			<p class="muted">This drill is not available.</p>
 		}
 	</div>
 } @else if (view() === 'new') {
@@ -248,20 +420,19 @@
 		}
 	</div>
 } @else if (view() === 'play') {
-	<div class="play" [class.mobile]="viewport.isMobile()">
-		<div class="board-pane" #boardPane>
-			<div
-				class="board-square"
-				[class.dests-dot]="destStyle() === 'dot'"
-				[style.width.px]="boardSize()"
-				[style.height.px]="boardSize()"
-			>
-				<div class="cg-board-wrapper" #boardEl></div>
-			</div>
-		</div>
-
-		<aside class="panel" aria-label="Line">
-			<div class="panel-head">
+	@if (line(); as current) {
+		<app-line-player
+			[line]="current"
+			[attempt]="attempt()"
+			mode="drill"
+			[knownMoves]="knownMoves()"
+			(mistake)="onMistake($event.firstInAttempt)"
+			(finished)="onFinished($event.clean)"
+			(advance)="nextLine()"
+			(stopped)="stop()"
+			(time)="onTime($event)"
+		>
+			<div class="panel-head" playerHead>
 				@if (activeGroup(); as group) {
 					<div class="line-source">
 						<app-collection-icon class="collection-icon" [icon]="group.collection.icon"></app-collection-icon>
@@ -280,85 +451,8 @@
 					<div class="bar-fill" [style.width.%]="drillTotal() ? (drillDone() / drillTotal()) * 100 : 0"></div>
 				</div>
 			</div>
-
-			<div class="status" [class]="'status status-' + status()" role="status">
-				@switch (status()) {
-					@case ('your-move') {
-						<p>Your move.</p>
-					}
-					@case ('opponent') {
-						<p>The opponent's move.</p>
-					}
-					@case ('wrong') {
-						<p>
-							@if (lastMistake()?.played; as played) {
-								<strong>{{ played }}</strong> is not the move of this line.
-							} @else {
-								Not the move of this line.
-							}
-							Play <strong>{{ expectedLabel() }}</strong> to go on.
-						</p>
-					}
-					@case ('other-line') {
-						<p>
-							<strong>{{ otherLineMove() }}</strong> is in your repertoire, but this line goes on with another move.
-						</p>
-					}
-					@case ('shown') {
-						<p>
-							The move of this line is <strong>{{ expectedLabel() }}</strong
-							>. Play it to go on.
-						</p>
-					}
-					@case ('clean') {
-						<p>Line complete.</p>
-					}
-					@case ('with-mistakes') {
-						<p>Line complete with mistakes. Queued for the next round.</p>
-					}
-				}
-			</div>
-
-			@if (repertoireHref(); as href) {
-				<a class="repertoire-link" [href]="href" (click)="openRepertoire($event, href)">
-					<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-						<!-- Boxicons v3.0.8 - https://boxicons.com -->
-						<path
-							d="M19 19H5V5h7V3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2v-7h-2zM14 3v2h3.59l-9.83 9.83 1.41 1.41L19 6.41V10h2V3z"
-						/>
-					</svg>
-					<span>Open this position in your repertoire</span>
-				</a>
-			}
-
-			<ol class="moves" aria-label="Moves played">
-				@for (move of moveList(); track $index) {
-					<li class="move" [class.mine]="move.mine" [class.mistaken]="move.mistaken">
-						@if (move.number.endsWith('.') || $index === 0) {
-							<span class="move-number">{{ move.number }}</span>
-						}
-						<span class="san">{{ move.san }}</span>
-					</li>
-				}
-			</ol>
-
-			<div class="actions">
-				@if (status() === 'with-mistakes') {
-					<button type="button" class="primary" (click)="nextLine()">Next line</button>
-				} @else {
-					<button
-						type="button"
-						class="secondary"
-						[disabled]="status() === 'opponent' || status() === 'clean' || status() === 'shown'"
-						(click)="showMove()"
-					>
-						Show the move
-					</button>
-				}
-				<button type="button" class="quiet" (click)="stop()">Stop</button>
-			</div>
-		</aside>
-	</div>
+		</app-line-player>
+	}
 } @else {
 	<div class="drill-page">
 		@if (summary(); as result) {
@@ -388,6 +482,9 @@
 						<span class="label">time</span>
 					</div>
 				</div>
+				<ng-container
+					*ngTemplateOutlet="colourBar; context: { $implicit: result.counts, total: result.lines, large: true }"
+				></ng-container>
 				<div class="summary-actions">
 					<button type="button" class="primary" (click)="backToDashboard()">Done</button>
 				</div>
@@ -395,3 +492,23 @@
 		}
 	</div>
 }
+
+<ng-template #colourBar let-counts let-total="total" let-large="large">
+	<span class="colour-bar" [class.large]="large" role="img" [attr.aria-label]="barLabel(counts, total)">
+		@for (colour of colourOrder; track colour) {
+			@if (counts[colour] > 0) {
+				<span [class]="'segment seg-' + colour" [style.flex-grow]="counts[colour]"></span>
+			}
+		}
+	</span>
+	@if (large) {
+		<span class="colour-legend">
+			@for (colour of colourOrder; track colour) {
+				<span class="legend-item">
+					<span [class]="'dot dot-' + colour" aria-hidden="true"></span>
+					{{ colourLabels[colour] }} {{ share(counts[colour], total) }}
+				</span>
+			}
+		</span>
+	}
+</ng-template>

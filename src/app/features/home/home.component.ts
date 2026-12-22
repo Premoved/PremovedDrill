@@ -14,6 +14,7 @@ import {
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { ViewportService } from '../../core/layout/viewport.service';
 import { DrillBitLogoComponent } from '../../shared/logo/drill-bit-logo.component';
+import { DrillBucketLogoComponent } from '../../shared/logo/drill-bucket-logo.component';
 import { DrillHistoryLogoComponent } from '../../shared/logo/drill-history-logo.component';
 import { DrillRookLogoComponent } from '../../shared/logo/drill-rook-logo.component';
 
@@ -38,7 +39,13 @@ interface GuideSection {
 @Component({
 	selector: 'app-home',
 	standalone: true,
-	imports: [RouterLink, DrillBitLogoComponent, DrillHistoryLogoComponent, DrillRookLogoComponent],
+	imports: [
+		RouterLink,
+		DrillBitLogoComponent,
+		DrillBucketLogoComponent,
+		DrillHistoryLogoComponent,
+		DrillRookLogoComponent,
+	],
 	templateUrl: './home.component.html',
 	styleUrl: './home.component.scss',
 	changeDetection: ChangeDetectionStrategy.OnPush,
@@ -50,6 +57,7 @@ export class HomeComponent {
 
 	readonly sections: readonly GuideSection[] = [
 		{ id: 'how-it-works', label: 'How a drill works' },
+		{ id: 'bucket', label: 'How the Bucket works' },
 		{ id: 'history', label: 'History' },
 		{ id: 'repertoire', label: 'Your repertoire' },
 		{ id: 'account', label: 'Account' },

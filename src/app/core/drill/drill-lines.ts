@@ -7,6 +7,8 @@ export interface DrillCollection {
 	readonly icon: string;
 	readonly color: RepertoireColor;
 	readonly local: boolean;
+	/** A local file paired with a cloud collection stands for it: "c:" + the cloud id. */
+	readonly cloudKey: string | null;
 }
 
 export type EntryRef = { readonly item: number } | { readonly local: string };
@@ -175,6 +177,28 @@ export function repertoireMoves(lines: readonly DrillLine[]): Map<string, Set<st
 		}
 	}
 	return moves;
+}
+
+/** "5." before a White move, "5…" before a Black one. */
+export function moveNumber(fen: string): string {
+	const parts = fen.split(' ');
+	const number = Number(parts[5]) || 1;
+	return parts[1] === 'b' ? `${number}…` : `${number}.`;
+}
+
+export function movesText(line: DrillLine): string {
+	return line.moves
+		.map((move, index) => {
+			const number = moveNumber(move.fenBefore);
+			return number.endsWith('.') || index === 0 ? `${number} ${move.san}` : move.san;
+		})
+		.join(' ');
+}
+
+/** The Analysis Board's query for a line's entry, at the position after its first plies. */
+export function analysisQuery(line: DrillLine, plies = line.moves.length): Record<string, string | number> {
+	const moves = line.moves.slice(0, plies).map((move) => move.uci);
+	return { ...line.ref, ...(moves.length > 0 ? { line: moves.join(',') } : {}) };
 }
 
 export function epdOfFen(fen: string): string {

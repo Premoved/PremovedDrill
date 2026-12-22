@@ -13,6 +13,7 @@ import {
 import { ReleaseFocusDirective } from '../../core/browser/release-focus.directive';
 import { TabsStore } from '../../core/tabs/tabs.store';
 import { DrillBitLogoComponent } from '../../shared/logo/drill-bit-logo.component';
+import { DrillBucketLogoComponent } from '../../shared/logo/drill-bucket-logo.component';
 import { DrillHistoryLogoComponent } from '../../shared/logo/drill-history-logo.component';
 import { DrillPawnLogoComponent } from '../../shared/logo/drill-pawn-logo.component';
 import { DrillRookLogoComponent } from '../../shared/logo/drill-rook-logo.component';
@@ -27,6 +28,7 @@ import { LogoComponent } from '../../shared/logo/logo.component';
 		DrillBitLogoComponent,
 		DrillRookLogoComponent,
 		DrillPawnLogoComponent,
+		DrillBucketLogoComponent,
 		DrillHistoryLogoComponent,
 		RoyalLogoComponent,
 		LogoComponent,

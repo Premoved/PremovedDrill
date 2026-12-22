@@ -1,48 +1,34 @@
-import {
-	ChangeDetectionStrategy,
-	Component,
-	DestroyRef,
-	ElementRef,
-	HostListener,
-	computed,
-	effect,
-	inject,
-	signal,
-	untracked,
-	viewChild,
-} from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { map } from 'rxjs';
 import { TabsStore } from '../../core/tabs/tabs.store';
-import { Chessground } from '@lichess-org/chessground';
-import { Api } from '@lichess-org/chessground/api';
-import { Key } from '@lichess-org/chessground/types';
-import { Chess, Square } from 'chess.js';
 import { AuthService } from '../../core/services/auth.service';
-import { PreferencesStore } from '../../core/services/preferences.store';
-import { MoveSoundService, soundForSan } from '../../core/sound/move-sound.service';
 import { ViewportService } from '../../core/layout/viewport.service';
-import { FrameResizeObserver } from '../../core/browser/frame-resize-observer';
-import { arrowBrushes } from '../../core/models/preferences.model';
 import { RepertoireColor } from '../../core/models/collection.model';
-import { DrillLine, distinctLines, epdOfFen, repertoireMoves, sideToMove } from '../../core/drill/drill-lines';
+import {
+	DrillEntryLines,
+	DrillLine,
+	analysisQuery,
+	distinctLines,
+	movesText,
+	repertoireMoves,
+} from '../../core/drill/drill-lines';
 import { DrillProgressStore, DrillRecord, lineHash } from '../../core/drill/drill-progress.store';
-import { dateLabel, durationLabel, lastPlayedAt } from '../../core/drill/drill-status';
+import { dateLabel, durationLabel, lastPlayedAt, percentLabel } from '../../core/drill/drill-status';
+import { COLOUR_LABELS, COLOUR_ORDER, LineColour, LineMark, colourOf } from '../../core/drill/gems';
 import { RepertoireGroup, RepertoireLinesService } from '../../core/drill/repertoire-lines.service';
 import { AgentBridgeService } from '../../core/agent/agent-bridge.service';
 import { CollectionIconComponent } from '../collections/collection-icon.component';
 import { DrillBitLogoComponent } from '../../shared/logo/drill-bit-logo.component';
 import { SignedOutNoticeComponent } from '../../shared/signed-out/signed-out-notice.component';
+import { LinePlayerComponent } from './line-player/line-player.component';
+import { StorageBadgesComponent } from './storage-badges.component';
 
-type View = 'dashboard' | 'new' | 'collection' | 'play' | 'done';
+type View = 'dashboard' | 'detail' | 'new' | 'collection' | 'play' | 'done';
 
-type Status = 'your-move' | 'opponent' | 'wrong' | 'other-line' | 'shown' | 'clean' | 'with-mistakes';
-
-interface Mistake {
-	readonly ply: number;
-	readonly played: string | null;
-}
+export type ColourCounts = Readonly<Record<LineColour, number>>;
 
 export interface DrillView {
 	readonly record: DrillRecord;
@@ -50,6 +36,20 @@ export interface DrillView {
 	readonly lines: readonly DrillLine[];
 	readonly done: number;
 	readonly entriesLabel: string;
+	readonly counts: ColourCounts;
+}
+
+export interface LineRow {
+	readonly line: DrillLine;
+	readonly colour: LineColour;
+	readonly mark: LineMark | null;
+	readonly moves: string;
+	readonly href: string;
+}
+
+export interface EntryRows {
+	readonly entry: DrillEntryLines;
+	readonly rows: readonly LineRow[];
 }
 
 interface Summary {
@@ -57,18 +57,21 @@ interface Summary {
 	readonly rounds: number;
 	readonly mistakes: number;
 	readonly ms: number;
+	readonly counts: ColourCounts;
 }
-
-const OPPONENT_DELAY_MS = 450;
-const NEXT_LINE_DELAY_MS = 650;
-const MOVE_ANIMATION_MS = 200;
-const TICK_MS = 1000;
-const SAVE_EVERY_MS = 15_000;
 
 @Component({
 	selector: 'app-drill-page',
 	standalone: true,
-	imports: [CollectionIconComponent, SignedOutNoticeComponent, DrillBitLogoComponent, RouterLink],
+	imports: [
+		CollectionIconComponent,
+		SignedOutNoticeComponent,
+		DrillBitLogoComponent,
+		RouterLink,
+		NgTemplateOutlet,
+		LinePlayerComponent,
+		StorageBadgesComponent,
+	],
 	templateUrl: './drill-page.component.html',
 	styleUrl: './drill-page.component.scss',
 	changeDetection: ChangeDetectionStrategy.OnPush,
@@ -76,16 +79,12 @@ const SAVE_EVERY_MS = 15_000;
 export class DrillPageComponent {
 	readonly auth = inject(AuthService);
 	readonly viewport = inject(ViewportService);
-	private readonly prefs = inject(PreferencesStore);
-	private readonly sounds = inject(MoveSoundService);
 	private readonly repertoire = inject(RepertoireLinesService);
 	private readonly progress = inject(DrillProgressStore);
-	private readonly destroyRef = inject(DestroyRef);
 	readonly local = inject(AgentBridgeService);
 	private readonly router = inject(Router);
 	private readonly route = inject(ActivatedRoute);
 	private readonly tabs = inject(TabsStore);
-	private readonly host: ElementRef<HTMLElement> = inject(ElementRef);
 
 	readonly canDrill = computed(() => this.auth.isLoggedIn() || this.local.backup()?.root != null);
 
@@ -96,25 +95,28 @@ export class DrillPageComponent {
 	readonly groups = this.repertoire.groups;
 	private readonly hashes = this.repertoire.hashes;
 
+	/** Offline, what needs a cloud collection is not shown. */
+	readonly cloudReachable = computed(() => this.auth.isLoggedIn() && this.cloudError() === null);
+
 	readonly hasLines = computed(() => this.groups().some((group) => group.lines.length > 0));
 
 	readonly drillViews = computed<DrillView[]>(() => {
 		const hashes = this.hashes();
-		return this.progress.drills().map((record) => {
-			const group = this.groups().find((candidate) => candidate.collection.key === record.collectionKey) ?? null;
-			const chosen = new Set(record.entries);
-			const lines = group
-				? distinctLines(group.entries.filter((entry) => chosen.has(entry.key)).flatMap((entry) => entry.lines))
-				: [];
-			const done = new Set(record.done);
-			const count = lines.filter((line) => done.has(hashes.get(line.key) ?? '')).length;
-			const total = group?.entries.length ?? 0;
-			const entriesLabel =
-				total > 0 && record.entries.length >= total
-					? 'All main lines'
-					: `${record.entries.length} of ${total} main lines`;
-			return { record, group, lines, done: count, entriesLabel };
-		});
+		return this.progress
+			.drills()
+			.filter((record) => this.cloudReachable() || this.repertoire.group(record.collectionKey) !== null)
+			.map((record) => {
+				const group = this.repertoire.group(record.collectionKey);
+				const lines = this.linesOf(record, group);
+				const done = new Set(record.done);
+				const count = lines.filter((line) => done.has(hashes.get(line.key) ?? '')).length;
+				const total = group?.entries.length ?? 0;
+				const entriesLabel =
+					total > 0 && record.entries.length >= total
+						? 'All main lines'
+						: `${record.entries.length} of ${total} main lines`;
+				return { record, group, lines, done: count, entriesLabel, counts: this.countColours(record, lines) };
+			});
 	});
 
 	readonly inProgress = computed(() =>
@@ -129,6 +131,47 @@ export class DrillPageComponent {
 			.sort((a, b) => (b.record.completedAt ?? 0) - (a.record.completedAt ?? 0)),
 	);
 
+	readonly colourOrder = COLOUR_ORDER;
+	readonly colourLabels = COLOUR_LABELS;
+
+	private readonly detailId = signal<string | null>(null);
+	readonly detail = computed(() => this.drillViews().find((drill) => drill.record.id === this.detailId()) ?? null);
+	readonly filter = signal<LineColour | null>(null);
+
+	readonly detailEntries = computed<EntryRows[]>(() => {
+		const drill = this.detail();
+		if (!drill?.group) {
+			return [];
+		}
+		const hashes = this.hashes();
+		const done = new Set(drill.record.done);
+		const marks = drill.record.marks ?? {};
+		const chosen = new Set(drill.record.entries);
+		const filter = this.filter();
+		const seen = new Set<string>();
+		const wanted = new Set(drill.lines.map((line) => line.key));
+		return drill.group.entries
+			.filter((entry) => chosen.has(entry.key))
+			.map((entry) => ({
+				entry,
+				rows: entry.lines
+					.filter((line) => wanted.has(line.key) && !seen.has(line.key) && seen.add(line.key))
+					.map((line) => {
+						const hash = hashes.get(line.key) ?? '';
+						const mark = marks[hash] ?? null;
+						return {
+							line,
+							colour: colourOf(mark ?? undefined, done.has(hash)),
+							mark,
+							moves: movesText(line),
+							href: this.repertoireHref(line),
+						};
+					})
+					.filter((row) => filter === null || row.colour === filter),
+			}))
+			.filter((entry) => entry.rows.length > 0);
+	});
+
 	readonly side = signal<RepertoireColor>('w');
 	readonly sideGroups = computed(() =>
 		this.groups().filter((group) => group.collection.color === this.side() && group.entries.length > 0),
@@ -136,7 +179,7 @@ export class DrillPageComponent {
 	private readonly chosenKey = signal<string | null>(null);
 	readonly chosenGroup = computed(() => {
 		const key = this.chosenKey();
-		return key === null ? null : (this.groups().find((group) => group.collection.key === key) ?? null);
+		return key === null ? null : this.repertoire.group(key);
 	});
 	readonly chosenEntries = signal<ReadonlySet<string>>(new Set());
 	readonly entryDates = computed(() => {
@@ -160,84 +203,23 @@ export class DrillPageComponent {
 	readonly active = signal<DrillRecord | null>(null);
 	readonly queue = signal<readonly DrillLine[]>([]);
 	readonly lineIndex = signal(0);
+	readonly attempt = signal(0);
 	readonly round = signal(1);
-	readonly ply = signal(0);
-	readonly status = signal<Status>('your-move');
-	readonly mistakes = signal<readonly Mistake[]>([]);
 	readonly summary = signal<Summary | null>(null);
 	readonly drillTotal = signal(0);
 	readonly drillDone = signal(0);
+	readonly knownMoves = signal<ReadonlyMap<string, ReadonlySet<string>>>(new Map());
 
 	private failedThisRound: DrillLine[] = [];
-	private unsavedMs = 0;
-	private lastSave = 0;
-	private ticker: ReturnType<typeof setInterval> | null = null;
-	private runMistakes = 0;
-	private repertoireMovesMap = new Map<string, Set<string>>();
-	private timer: ReturnType<typeof setTimeout> | null = null;
 
 	readonly line = computed(() => this.queue()[this.lineIndex()] ?? null);
-	readonly lineMistaken = computed(() => this.mistakes().length > 0);
-	readonly expected = computed(() => this.line()?.moves[this.ply()] ?? null);
-	readonly destStyle = computed(() => this.prefs.moveDests());
-	readonly orientation = computed<RepertoireColor>(() => this.line()?.color ?? 'w');
 
 	readonly activeGroup = computed(() => {
 		const active = this.active();
-		return active ? (this.groups().find((group) => group.collection.key === active.collectionKey) ?? null) : null;
+		return active ? this.repertoire.group(active.collectionKey) : null;
 	});
-
-	readonly moveList = computed(() => {
-		const line = this.line();
-		if (!line) {
-			return [];
-		}
-		const mistaken = new Set(this.mistakes().map((mistake) => mistake.ply));
-		return line.moves.slice(0, this.ply()).map((move, index) => ({
-			number: moveNumber(move.fenBefore),
-			san: move.san,
-			mine: move.mine,
-			mistaken: mistaken.has(index),
-		}));
-	});
-
-	readonly repertoireLink = computed(() => {
-		const line = this.line();
-		if (!line || (this.status() !== 'wrong' && this.status() !== 'shown')) {
-			return null;
-		}
-		const moves = line.moves.slice(0, this.ply()).map((move) => move.uci);
-		return { ...line.ref, ...(moves.length > 0 ? { line: moves.join(',') } : {}) };
-	});
-
-	readonly lastMistake = computed(() => this.mistakes().at(-1) ?? null);
-
-	readonly repertoireHref = computed(() => {
-		const params = this.repertoireLink();
-		return params ? this.router.serializeUrl(this.router.createUrlTree(['/analysis'], { queryParams: params })) : null;
-	});
-
-	openRepertoire(event: MouseEvent, href: string): void {
-		event.preventDefault();
-		this.tabs.openElsewhere(href);
-	}
-
-	readonly expectedLabel = computed(() => {
-		const expected = this.expected();
-		return expected ? `${moveNumber(expected.fenBefore)}${expected.san}` : '';
-	});
-
-	readonly otherLineMove = signal<string | null>(null);
 
 	readonly roundLabel = computed(() => (this.round() === 1 ? null : `Round ${this.round()}`));
-
-	private readonly boardPane = viewChild<ElementRef<HTMLElement>>('boardPane');
-	private readonly boardEl = viewChild<ElementRef<HTMLElement>>('boardEl');
-	readonly boardSize = signal(0);
-	private api: Api | null = null;
-	private chess = new Chess();
-	private lastMove: Key[] | undefined = undefined;
-	private resizeObserver: FrameResizeObserver | null = null;
 
 	constructor() {
 		effect(() => {
@@ -253,7 +235,7 @@ export class DrillPageComponent {
 
 		effect(() => {
 			const key = this.wanted();
-			const group = key === null ? null : this.groups().find((candidate) => candidate.collection.key === key);
+			const group = key === null ? null : this.repertoire.group(key);
 			if (group) {
 				untracked(() => {
 					this.side.set(group.collection.color);
@@ -267,29 +249,6 @@ export class DrillPageComponent {
 				});
 			}
 		});
-
-		const onVisibility = () => this.keepTime();
-		document.addEventListener('visibilitychange', onVisibility);
-
-		// The board exists only while playing: it is made when its element appears.
-		effect(() => {
-			const element = this.boardEl();
-			if (element && !this.api) {
-				untracked(() => {
-					this.ensureBoard();
-					this.startLine();
-				});
-			}
-		});
-
-		this.destroyRef.onDestroy(() => {
-			document.removeEventListener('visibilitychange', onVisibility);
-			this.stopTicker();
-			this.keepTime();
-			this.clearTimer();
-			this.resizeObserver?.disconnect();
-			this.api?.destroy();
-		});
 	}
 
 	private readonly wanted = toSignal(this.route.queryParamMap.pipe(map((params) => params.get('collection'))), {
@@ -302,6 +261,23 @@ export class DrillPageComponent {
 
 	mainLinesLabel(count: number): string {
 		return count === 1 ? '1 main line' : `${count} main lines`;
+	}
+
+	markLabel(mark: LineMark | null): string {
+		if (!mark || mark.mistakes === 0) {
+			return '';
+		}
+		const mistakes = mark.mistakes === 1 ? '1 mistake' : `${mark.mistakes} mistakes`;
+		const rounds = mark.rounds === 1 ? '1 round' : `${mark.rounds} rounds`;
+		return `${mistakes} in ${rounds}`;
+	}
+
+	share(count: number, total: number): string {
+		return total > 0 ? percentLabel(count / total) : '0%';
+	}
+
+	barLabel(counts: ColourCounts, total: number): string {
+		return COLOUR_ORDER.map((colour) => `${COLOUR_LABELS[colour]}: ${counts[colour]} of ${total}`).join(', ');
 	}
 
 	readonly formatDate = dateLabel;
@@ -361,9 +337,22 @@ export class DrillPageComponent {
 		void this.router.navigate(['/repertoire']);
 	}
 
+	openDetail(drill: DrillView): void {
+		this.detailId.set(drill.record.id);
+		this.filter.set(null);
+		this.view.set('detail');
+	}
+
+	setFilter(colour: LineColour | null): void {
+		this.filter.set(this.filter() === colour ? null : colour);
+	}
+
+	openLine(event: MouseEvent, href: string): void {
+		event.preventDefault();
+		this.tabs.openElsewhere(href);
+	}
+
 	backToDashboard(): void {
-		this.clearTimer();
-		this.destroyBoard();
 		this.active.set(null);
 		this.summary.set(null);
 		this.view.set('dashboard');
@@ -383,72 +372,66 @@ export class DrillPageComponent {
 
 	remove(drill: DrillView): void {
 		this.progress.removeDrill(drill.record.id);
+		if (this.view() === 'detail') {
+			this.backToDashboard();
+		}
+	}
+
+	private linesOf(record: DrillRecord, group: RepertoireGroup | null): DrillLine[] {
+		if (!group) {
+			return [];
+		}
+		const chosen = new Set(record.entries);
+		return distinctLines(group.entries.filter((entry) => chosen.has(entry.key)).flatMap((entry) => entry.lines));
+	}
+
+	private countColours(record: DrillRecord, lines: readonly DrillLine[]): ColourCounts {
+		const hashes = this.hashes();
+		const done = new Set(record.done);
+		const marks = record.marks ?? {};
+		const counts: Record<LineColour, number> = { red: 0, yellow: 0, green: 0, grey: 0 };
+		for (const line of lines) {
+			const hash = hashes.get(line.key) ?? '';
+			counts[colourOf(marks[hash], done.has(hash))]++;
+		}
+		return counts;
+	}
+
+	private repertoireHref(line: DrillLine): string {
+		return this.router.serializeUrl(this.router.createUrlTree(['/analysis'], { queryParams: analysisQuery(line) }));
 	}
 
 	private run(record: DrillRecord): void {
-		const group = this.groups().find((candidate) => candidate.collection.key === record.collectionKey);
+		const group = this.repertoire.group(record.collectionKey);
 		if (!group) {
 			return;
 		}
-		const chosen = new Set(record.entries);
-		const lines = distinctLines(group.entries.filter((entry) => chosen.has(entry.key)).flatMap((entry) => entry.lines));
+		const lines = this.linesOf(record, group);
 		const done = new Set(record.done);
 		const remaining = lines.filter((line) => !done.has(this.hashes().get(line.key) ?? ''));
 		if (remaining.length === 0) {
 			return;
 		}
-		this.repertoireMovesMap = repertoireMoves(distinctLines(this.groups().flatMap((candidate) => candidate.lines)));
+		this.knownMoves.set(repertoireMoves(distinctLines(this.groups().flatMap((candidate) => candidate.lines))));
 		this.active.set(record);
 		this.drillTotal.set(lines.length);
 		this.drillDone.set(lines.length - remaining.length);
 		this.failedThisRound = [];
-		this.runMistakes = 0;
-		this.startTicker();
 		this.round.set(record.round);
 		this.queue.set(remaining);
 		this.lineIndex.set(0);
+		this.attempt.update((count) => count + 1);
 		this.summary.set(null);
 		this.view.set('play');
-		if (this.api) {
-			this.startLine();
-		}
 	}
 
 	stop(): void {
-		this.clearTimer();
-		this.stopTicker();
-		this.keepTime();
 		this.backToDashboard();
 	}
 
-	// Counts only the seconds the drill is on screen: not in a hidden window, not in another tab.
-	private startTicker(): void {
-		this.stopTicker();
-		this.lastSave = Date.now();
-		this.ticker = setInterval(() => {
-			if (this.view() !== 'play' || document.visibilityState !== 'visible' || !this.host.nativeElement.isConnected) {
-				return;
-			}
-			this.unsavedMs += TICK_MS;
-			if (Date.now() - this.lastSave >= SAVE_EVERY_MS) {
-				this.keepTime();
-			}
-		}, TICK_MS);
-	}
-
-	private stopTicker(): void {
-		if (this.ticker !== null) {
-			clearInterval(this.ticker);
-			this.ticker = null;
-		}
-	}
-
-	private keepTime(): void {
+	onTime(ms: number): void {
 		const active = this.active();
-		const ms = this.unsavedMs;
-		this.unsavedMs = 0;
-		this.lastSave = Date.now();
-		if (!active || ms === 0) {
+		if (!active) {
 			return;
 		}
 		const current = this.progress.drill(active.id);
@@ -456,27 +439,44 @@ export class DrillPageComponent {
 		this.progress.addTime(ms);
 	}
 
-	showMove(): void {
-		const expected = this.expected();
-		if (!expected || !this.isUserTurn() || this.status() === 'shown') {
+	onMistake(firstInAttempt: boolean): void {
+		const active = this.active();
+		const line = this.line();
+		if (!active || !line) {
 			return;
 		}
-		if (this.status() !== 'wrong') {
-			this.addMistake(null);
+		const current = this.progress.drill(active.id);
+		this.progress.saveDrill(active.id, { mistakes: (current?.mistakes ?? 0) + 1 });
+		this.withHash(line, (hash) => this.progress.markLine(active.id, hash, firstInAttempt));
+	}
+
+	onFinished(clean: boolean): void {
+		const line = this.line();
+		const active = this.active();
+		if (!line || !active) {
+			return;
 		}
-		this.status.set('shown');
-		this.drawExpected();
+		if (!clean) {
+			this.failedThisRound.push(line);
+		}
+		this.withHash(line, (hash) => {
+			this.progress.recordLine(hash, clean);
+			if (clean) {
+				const current = this.progress.drill(active.id);
+				const done = current?.done ?? [];
+				if (!done.includes(hash)) {
+					this.progress.saveDrill(active.id, { done: [...done, hash], playedAt: Date.now() });
+				}
+				this.drillDone.update((count) => count + 1);
+			}
+		});
 	}
 
 	nextLine(): void {
-		if (this.status() !== 'with-mistakes' && this.status() !== 'clean') {
-			return;
-		}
-		this.clearTimer();
 		const next = this.lineIndex() + 1;
 		if (next < this.queue().length) {
 			this.lineIndex.set(next);
-			this.startLine();
+			this.attempt.update((count) => count + 1);
 			return;
 		}
 
@@ -489,25 +489,19 @@ export class DrillPageComponent {
 			this.queue.set(this.failedThisRound);
 			this.failedThisRound = [];
 			this.lineIndex.set(0);
-			this.startLine();
+			this.attempt.update((count) => count + 1);
 			return;
 		}
 
 		this.finish();
 	}
 
-	@HostListener('document:keydown', ['$event'])
-	onKey(event: KeyboardEvent): void {
-		if (this.view() !== 'play' || event.defaultPrevented || !this.host.nativeElement.isConnected) {
-			return;
-		}
-		const target = event.target as HTMLElement | null;
-		if (target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)) {
-			return;
-		}
-		if (event.key === 'Enter' && this.status() === 'with-mistakes') {
-			event.preventDefault();
-			this.nextLine();
+	private withHash(line: DrillLine, use: (hash: string) => void): void {
+		const known = this.hashes().get(line.key);
+		if (known) {
+			use(known);
+		} else {
+			void lineHash(line.key).then(use);
 		}
 	}
 
@@ -516,288 +510,17 @@ export class DrillPageComponent {
 		if (!active) {
 			return;
 		}
-		this.stopTicker();
-		this.keepTime();
 		const record = this.progress.drill(active.id) ?? active;
 		const now = Date.now();
 		this.progress.saveDrill(active.id, { completedAt: now, playedAt: now, mistakes: record.mistakes });
-		this.destroyBoard();
-		this.summary.set({ lines: this.drillTotal(), rounds: this.round(), mistakes: record.mistakes, ms: record.ms });
+		const group = this.repertoire.group(record.collectionKey);
+		this.summary.set({
+			lines: this.drillTotal(),
+			rounds: this.round(),
+			mistakes: record.mistakes,
+			ms: record.ms,
+			counts: this.countColours(this.progress.drill(active.id) ?? record, this.linesOf(record, group)),
+		});
 		this.view.set('done');
 	}
-
-	private startLine(): void {
-		const line = this.line();
-		if (!line) {
-			return;
-		}
-		this.chess = new Chess(line.startFen);
-		this.lastMove = undefined;
-		this.ply.set(0);
-		this.mistakes.set([]);
-		this.api?.set({ orientation: line.color === 'w' ? 'white' : 'black' });
-		this.api?.setAutoShapes([]);
-		this.syncBoard();
-		this.continueLine();
-	}
-
-	private continueLine(): void {
-		const line = this.line();
-		const move = this.expected();
-		if (!line) {
-			return;
-		}
-		if (!move) {
-			this.completeLine();
-			return;
-		}
-		if (move.mine) {
-			this.status.set(this.status() === 'wrong' || this.status() === 'shown' ? this.status() : 'your-move');
-			this.syncBoard();
-			return;
-		}
-		this.status.set('opponent');
-		this.syncBoard();
-		this.clearTimer();
-		this.timer = setTimeout(() => {
-			this.timer = null;
-			this.play(move.uci);
-			this.status.set('your-move');
-			this.continueLine();
-		}, OPPONENT_DELAY_MS);
-	}
-
-	private onUserMove(orig: Key, dest: Key): void {
-		const expected = this.expected();
-		if (!expected || !expected.mine) {
-			this.syncBoard();
-			return;
-		}
-
-		let uci = `${orig}${dest}`;
-		const piece = this.chess.get(orig as Square);
-		const lastRank = dest[1] === '8' || dest[1] === '1';
-		if (piece?.type === 'p' && lastRank) {
-			uci += expected.uci.startsWith(uci) && expected.uci.length === 5 ? expected.uci[4] : 'q';
-		}
-
-		if (uci === expected.uci) {
-			this.api?.setAutoShapes([]);
-			this.play(uci);
-			this.status.set('your-move');
-			this.continueLine();
-			return;
-		}
-
-		const played = sanOf(this.chess.fen(), uci);
-		const known = this.repertoireMovesMap.get(epdOfFen(this.chess.fen()));
-		if (known?.has(uci)) {
-			this.otherLineMove.set(played);
-			this.status.set('other-line');
-			this.syncBoard();
-			return;
-		}
-
-		if (this.status() !== 'wrong' && this.status() !== 'shown') {
-			this.addMistake(played);
-		} else {
-			this.replaceMistake(played);
-		}
-		this.status.set('wrong');
-		this.sounds.play('move', this.prefs.sound());
-		this.syncBoard();
-		this.drawExpected();
-	}
-
-	private addMistake(played: string | null): void {
-		this.mistakes.update((list) => [...list, { ply: this.ply(), played }]);
-		const active = this.active();
-		if (active) {
-			const current = this.progress.drill(active.id);
-			this.progress.saveDrill(active.id, { mistakes: (current?.mistakes ?? 0) + 1 });
-		}
-	}
-
-	private replaceMistake(played: string | null): void {
-		this.mistakes.update((list) => {
-			const last = list.at(-1);
-			return last && last.ply === this.ply() ? [...list.slice(0, -1), { ply: last.ply, played }] : list;
-		});
-	}
-
-	private completeLine(): void {
-		const line = this.line();
-		const active = this.active();
-		if (!line || !active) {
-			return;
-		}
-		const clean = !this.lineMistaken();
-		if (!clean) {
-			this.failedThisRound.push(line);
-		}
-		const known = this.hashes().get(line.key);
-		const record = (hash: string) => {
-			this.progress.recordLine(hash, clean);
-			if (clean) {
-				const current = this.progress.drill(active.id);
-				const done = current?.done ?? [];
-				if (!done.includes(hash)) {
-					this.progress.saveDrill(active.id, { done: [...done, hash], playedAt: Date.now() });
-				}
-				this.drillDone.update((count) => count + 1);
-			}
-		};
-		if (known) {
-			record(known);
-		} else {
-			void lineHash(line.key).then(record);
-		}
-		this.syncBoard();
-		if (clean) {
-			this.status.set('clean');
-			this.clearTimer();
-			this.timer = setTimeout(() => {
-				this.timer = null;
-				this.nextLine();
-			}, NEXT_LINE_DELAY_MS);
-		} else {
-			this.status.set('with-mistakes');
-		}
-	}
-
-	private play(uci: string): void {
-		const move = this.chess.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] });
-		this.ply.update((ply) => ply + 1);
-		this.sounds.play(soundForSan(move.san), this.prefs.sound());
-		this.lastMove = [uci.slice(0, 2) as Key, uci.slice(2, 4) as Key];
-		this.syncBoard();
-	}
-
-	private isUserTurn(): boolean {
-		const expected = this.expected();
-		return expected !== null && expected.mine;
-	}
-
-	private drawExpected(): void {
-		const expected = this.expected();
-		if (!expected) {
-			return;
-		}
-		this.api?.setAutoShapes([
-			{ orig: expected.uci.slice(0, 2) as Key, dest: expected.uci.slice(2, 4) as Key, brush: 'expected' },
-		]);
-	}
-
-	private syncBoard(): void {
-		if (!this.api) {
-			return;
-		}
-		const fen = this.chess.fen();
-		const turn = sideToMove(fen) === 'w' ? 'white' : 'black';
-		const userTurn = this.isUserTurn() && this.status() !== 'opponent';
-		this.api.set({
-			fen,
-			lastMove: this.lastMove,
-			turnColor: turn,
-			check: this.chess.inCheck() ? turn : false,
-			movable: {
-				free: false,
-				color: userTurn ? turn : undefined,
-				dests: userTurn ? destsOf(this.chess) : new Map(),
-				showDests: true,
-			},
-		});
-	}
-
-	private ensureBoard(): void {
-		const element = this.boardEl()?.nativeElement;
-		if (!element || this.api) {
-			return;
-		}
-		this.api = Chessground(element, {
-			coordinates: this.prefs.coordinates(),
-			orientation: this.orientation() === 'w' ? 'white' : 'black',
-			animation: { enabled: true, duration: MOVE_ANIMATION_MS },
-			highlight: { lastMove: true, check: true },
-			premovable: { enabled: false },
-			draggable: { enabled: true, showGhost: true },
-			movable: { free: false, showDests: true, events: { after: (orig, dest) => this.onUserMove(orig, dest) } },
-			drawable: {
-				enabled: true,
-				visible: true,
-				brushes: {
-					...arrowBrushes(this.prefs.arrowColors()),
-					expected: { key: 'expected', color: '#127637', opacity: 0.8, lineWidth: 10 },
-				},
-			},
-		});
-		const pane = this.boardPane()?.nativeElement;
-		if (pane) {
-			this.resizeObserver = new FrameResizeObserver(() => this.measure());
-			this.resizeObserver.observe(pane);
-		}
-		this.measure();
-	}
-
-	private destroyBoard(): void {
-		this.resizeObserver?.disconnect();
-		this.resizeObserver = null;
-		this.api?.destroy();
-		this.api = null;
-	}
-
-	private measure(): void {
-		const pane = this.boardPane()?.nativeElement;
-		if (!pane) {
-			return;
-		}
-		const style = getComputedStyle(pane);
-		const width = pane.clientWidth - px(style.paddingLeft) - px(style.paddingRight);
-		const height = this.viewport.isMobile()
-			? width
-			: pane.clientHeight - px(style.paddingTop) - px(style.paddingBottom);
-		const size = Math.max(160, Math.floor(Math.min(width, height) / 8) * 8);
-		if (size !== this.boardSize()) {
-			this.boardSize.set(size);
-			requestAnimationFrame(() => this.api?.redrawAll());
-		}
-	}
-
-	private clearTimer(): void {
-		if (this.timer !== null) {
-			clearTimeout(this.timer);
-			this.timer = null;
-		}
-	}
-}
-
-function destsOf(chess: Chess): Map<Key, Key[]> {
-	const dests = new Map<Key, Key[]>();
-	for (const move of chess.moves({ verbose: true })) {
-		const list = dests.get(move.from as Key) ?? [];
-		if (!list.includes(move.to as Key)) {
-			list.push(move.to as Key);
-		}
-		dests.set(move.from as Key, list);
-	}
-	return dests;
-}
-
-function sanOf(fen: string, uci: string): string | null {
-	try {
-		return new Chess(fen).move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] }).san;
-	} catch {
-		return null;
-	}
-}
-
-/** "5." before a White move, "5…" before a Black one. */
-function moveNumber(fen: string): string {
-	const parts = fen.split(' ');
-	const number = Number(parts[5]) || 1;
-	return parts[1] === 'b' ? `${number}…` : `${number}.`;
-}
-
-function px(value: string): number {
-	return Number.parseFloat(value) || 0;
 }

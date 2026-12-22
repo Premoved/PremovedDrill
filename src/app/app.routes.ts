@@ -48,6 +48,14 @@ export const routes: Routes = [
 				},
 			},
 			{
+				path: 'bucket',
+				loadComponent: () => import('./features/bucket/bucket-page.component').then((m) => m.BucketPageComponent),
+				data: {
+					title: 'Bucket',
+					description: 'Polish the lines you drilled, at spaced intervals.',
+				},
+			},
+			{
 				path: 'history',
 				loadComponent: () => import('./features/history/history-page.component').then((m) => m.HistoryPageComponent),
 				data: { title: 'History' },

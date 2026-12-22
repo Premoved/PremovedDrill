@@ -1,0 +1,315 @@
+@if (!canDrill()) {
+	<div class="drill-page">
+		<header class="intro">
+			<app-drill-bucket-logo class="mark"></app-drill-bucket-logo>
+			<div>
+				<h1>Bucket</h1>
+				<p class="lead">Exercise the lines you drilled by spaced repetition.</p>
+			</div>
+		</header>
+		<app-signed-out-notice />
+	</div>
+} @else if (view() === 'list') {
+	<div class="drill-page">
+		<header class="page-header">
+			<div class="title-row">
+				<h1>Bucket</h1>
+				<a
+					class="guide-link"
+					routerLink="/home"
+					fragment="bucket"
+					title="How the Bucket works"
+					aria-label="How the Bucket works"
+				>
+					<!-- Boxicons v3.0.8 - https://boxicons.com -->
+					<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+						<path d="M11 11h2v6h-2zm0-4h2v2h-2z" />
+						<path
+							d="M12 22c5.51 0 10-4.49 10-10S17.51 2 12 2 2 6.49 2 12s4.49 10 10 10m0-18c4.41 0 8 3.59 8 8s-3.59 8-8 8-8-3.59-8-8 3.59-8 8-8"
+						/>
+					</svg>
+				</a>
+			</div>
+			<button type="button" class="primary" [disabled]="!canCreate()" (click)="openNew()">New bucket</button>
+		</header>
+
+		@if (cloudError(); as message) {
+			<p class="notice" role="status">Your cloud collections could not be read ({{ message }})</p>
+		}
+
+		@if (!loaded() && !error()) {
+			<p class="muted">Loading…</p>
+		} @else if (!loaded()) {
+			<p class="problem" role="alert">{{ error() }}</p>
+		} @else if (buckets().length === 0) {
+			<p class="muted">No buckets yet. A bucket holds the lines you drilled in the collections you choose.</p>
+		} @else {
+			<div class="drill-cards">
+				@for (bucket of buckets(); track bucket.record.id) {
+					<article class="drill-card bucket-card">
+						<button
+							type="button"
+							class="card-open bucket-open"
+							[attr.aria-label]="'Open ' + bucket.name"
+							(click)="openBucket(bucket)"
+						>
+							<span class="bucket-info">
+								<span class="drill-title">
+									<span class="drill-name">{{ bucket.name }}</span>
+									@if (local.embedded()) {
+										<app-storage-badges [device]="bucket.local" [cloud]="bucket.cloud" />
+									}
+								</span>
+								<span class="meta">
+									<span>{{ linesLabel(bucket.lines.length) }}</span>
+									<span aria-hidden="true">&middot;</span>
+									<span>{{ bucket.due }} dull</span>
+									@if (bucket.record.round > 0) {
+										<span aria-hidden="true">&middot;</span>
+										<span>Round {{ bucket.record.round }}</span>
+									}
+								</span>
+								<ng-container
+									*ngTemplateOutlet="levelBar; context: { $implicit: bucket.levels, large: false }"
+								></ng-container>
+							</span>
+						</button>
+						<div class="drill-actions">
+							<button type="button" class="primary" [disabled]="bucket.lines.length === 0" (click)="polish(bucket)">
+								Polish
+							</button>
+						</div>
+					</article>
+				}
+			</div>
+		}
+
+		<section class="section levels-key" aria-labelledby="levels">
+			<h2 id="levels">Levels</h2>
+			<ul class="levels-list">
+				@for (level of levels; track level.level) {
+					<li>
+						<span [class]="'gem-dot gem-' + level.level" aria-hidden="true"></span>
+						<span class="level-name">{{ level.name }}</span>
+						<span class="level-wait">{{ waitLabel(level.level) }}</span>
+					</li>
+				}
+			</ul>
+		</section>
+	</div>
+} @else if (view() === 'new') {
+	<div class="drill-page wide">
+		<header class="page-header">
+			<div class="title-row">
+				<button type="button" class="icon-btn" title="Back" aria-label="Back" (click)="backToList()">
+					<!-- Boxicons v3.0.8 - https://boxicons.com -->
+					<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+						<path d="M21 11H6.41l5.3-5.29-1.42-1.42L2.59 12l7.7 7.71 1.42-1.42L6.41 13H21z" />
+					</svg>
+				</button>
+				<h1>New bucket</h1>
+			</div>
+			<button type="button" class="primary" [disabled]="chosen().size === 0" (click)="create()">Create</button>
+		</header>
+
+		@if (candidates().length === 0) {
+			<p class="muted">Drill a collection first: a bucket holds the lines you drilled.</p>
+		} @else {
+			<p class="muted">Collections with drilled lines, from either side.</p>
+			@for (side of ['w', 'b']; track side) {
+				@let list = side === 'w' ? whiteCandidates() : blackCandidates();
+				@if (list.length > 0) {
+					<section class="section side-section" [attr.aria-label]="side === 'w' ? 'White' : 'Black'">
+						<h2>{{ side === 'w' ? 'White' : 'Black' }}</h2>
+						<div class="collection-grid">
+							@for (candidate of list; track candidate.group.collection.key) {
+								<label class="collection-card pick" [class.chosen]="chosen().has(candidate.group.collection.key)">
+									<input
+										type="checkbox"
+										[checked]="chosen().has(candidate.group.collection.key)"
+										(change)="toggle(candidate.group.collection.key)"
+									/>
+									<app-collection-icon class="card-icon" [icon]="candidate.group.collection.icon"></app-collection-icon>
+									<span class="card-name">{{ candidate.group.collection.name }}</span>
+									<span class="card-count">{{ linesLabel(candidate.drilled) }} drilled</span>
+									@if (local.embedded()) {
+										<app-storage-badges
+											class="pick-badges"
+											[device]="candidate.group.collection.local"
+											[cloud]="!candidate.group.collection.local || candidate.group.collection.cloudKey !== null"
+										/>
+									}
+								</label>
+							}
+						</div>
+					</section>
+				}
+			}
+		}
+	</div>
+} @else if (view() === 'round') {
+	<div class="drill-page wide">
+		<header class="page-header">
+			<div class="title-row">
+				<button type="button" class="icon-btn" title="Back" aria-label="Back" (click)="backToList()">
+					<!-- Boxicons v3.0.8 - https://boxicons.com -->
+					<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+						<path d="M21 11H6.41l5.3-5.29-1.42-1.42L2.59 12l7.7 7.71 1.42-1.42L6.41 13H21z" />
+					</svg>
+				</button>
+				<h1>Bucket</h1>
+			</div>
+		</header>
+
+		@if (active(); as bucket) {
+			<div class="collection-head">
+				<app-drill-bucket-logo class="head-icon"></app-drill-bucket-logo>
+				<div class="head-text">
+					<h2 class="head-name">
+						<span>{{ bucket.name }}</span>
+						@if (local.embedded()) {
+							<app-storage-badges [device]="bucket.local" [cloud]="bucket.cloud" />
+						}
+					</h2>
+					<span class="meta">
+						<span>{{ linesLabel(bucket.lines.length) }}</span>
+						<span aria-hidden="true">&middot;</span>
+						<span>{{ bucket.due }} dull</span>
+					</span>
+				</div>
+				<div class="drill-actions">
+					<button type="button" class="primary" [disabled]="bucket.lines.length === 0" (click)="polish(bucket)">
+						{{ roundState()?.finished === false ? 'Continue round' : 'New round' }}
+					</button>
+				</div>
+			</div>
+
+			@if (roundState(); as state) {
+				<section class="summary round-summary" aria-label="Last round">
+					<h2>
+						@if (state.finished) {
+							Round {{ state.round }} complete
+						} @else {
+							Round {{ state.round }} in progress: {{ state.polished }} of {{ linesLabel(state.due) }}
+						}
+					</h2>
+					<div class="cards">
+						<div class="card">
+							<span class="figure">{{ state.polished }}</span>
+							<span class="label">{{ state.polished === 1 ? 'line polished' : 'lines polished' }}</span>
+						</div>
+						<div class="card">
+							<span class="figure">{{ state.polished - state.failed }}</span>
+							<span class="label">level up</span>
+						</div>
+						<div class="card">
+							<span class="figure">{{ state.failed }}</span>
+							<span class="label">level down</span>
+						</div>
+					</div>
+				</section>
+			} @else {
+				<p class="muted">No rounds yet. Press New round to polish the lines that are due.</p>
+			}
+
+			<ng-container *ngTemplateOutlet="levelBar; context: { $implicit: bucket.levels, large: true }"></ng-container>
+
+			<section class="section" aria-labelledby="weak-lines">
+				<h2 id="weak-lines">Raw and Rough lines</h2>
+				@if (weakLines().length === 0) {
+					<p class="muted">None: every line is Cut or finer.</p>
+				} @else {
+					<div class="line-group">
+						<ul class="line-rows">
+							@for (weak of weakLines(); track weak.item.hash) {
+								<li class="line-row">
+									<span
+										[class]="'gem-dot gem-' + weak.item.level"
+										role="img"
+										[attr.aria-label]="levels[weak.item.level - 1].name"
+									></span>
+									<span class="line-moves">{{ weak.moves }}</span>
+									<span class="line-mark">
+										{{ levels[weak.item.level - 1].name }}
+										@if (weak.item.mistakes > 0) {
+											&middot; {{ mistakesLabel(weak.item.mistakes) }}
+										}
+									</span>
+									<a
+										class="line-link"
+										[href]="weak.href"
+										title="Open in your repertoire"
+										aria-label="Open in your repertoire"
+										(click)="openLine($event, weak.href)"
+									>
+										<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+											<!-- Boxicons v3.0.8 - https://boxicons.com -->
+											<path
+												d="M19 19H5V5h7V3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2v-7h-2zM14 3v2h3.59l-9.83 9.83 1.41 1.41L19 6.41V10h2V3z"
+											/>
+										</svg>
+									</a>
+								</li>
+							}
+						</ul>
+					</div>
+				}
+			</section>
+
+			<div class="detail-actions">
+				<button type="button" class="quiet" (click)="remove(bucket)">Remove this bucket</button>
+			</div>
+		} @else {
+			<p class="muted">This bucket is not available.</p>
+		}
+	</div>
+} @else {
+	@if (current(); as line) {
+		<app-line-player
+			[line]="line.line"
+			[attempt]="attempt()"
+			mode="polish"
+			[knownMoves]="knownMoves()"
+			(finished)="onFinished($event.clean)"
+			(advance)="next()"
+			(stopped)="stop()"
+			(time)="onTime($event)"
+		>
+			<div class="panel-head" playerHead>
+				@if (active(); as bucket) {
+					<div class="line-source">
+						<app-drill-bucket-logo class="collection-icon"></app-drill-bucket-logo>
+						<span class="collection-name">{{ bucket.name }}</span>
+					</div>
+				}
+				<div class="line-count">
+					<span [class]="'gem-dot gem-' + line.level" aria-hidden="true"></span>
+					<span>{{ levels[line.level - 1].name }}</span>
+					<span aria-hidden="true">&middot;</span>
+					<span>{{ index() + 1 }} / {{ linesLabel(queue().length) }}</span>
+				</div>
+				<div class="bar" aria-hidden="true">
+					<div class="bar-fill" [style.width.%]="queue().length ? (index() / queue().length) * 100 : 0"></div>
+				</div>
+			</div>
+		</app-line-player>
+	}
+}
+
+<ng-template #levelBar let-counts let-large="large">
+	<span class="level-bar" [class.large]="large" role="img" [attr.aria-label]="barLabel(counts)">
+		@for (level of levelsFinestFirst; track level.level) {
+			@if (counts[level.level - 1] > 0) {
+				<span [class]="'level-segment gem-' + level.level" [style.flex-grow]="counts[level.level - 1]"></span>
+			}
+		}
+	</span>
+	<span class="level-legend">
+		@for (level of levelsFinestFirst; track level.level) {
+			<span class="legend-item" [class.empty]="counts[level.level - 1] === 0">
+				<span [class]="'gem-dot gem-' + level.level" aria-hidden="true"></span>
+				{{ level.name }} {{ counts[level.level - 1] }}
+			</span>
+		}
+	</span>
+</ng-template>

@@ -1,0 +1,261 @@
+@use '../buttons';
+
+:host {
+	display: block;
+	height: 100%;
+}
+
+.play {
+	display: flex;
+	height: 100%;
+	min-height: 0;
+}
+
+.board-pane {
+	flex: 1 1 auto;
+	min-width: 0;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	padding: 1.25rem;
+	box-sizing: border-box;
+	overflow: hidden;
+}
+
+.board-square {
+	position: relative;
+	flex: 0 0 auto;
+	box-shadow: 0 4px 18px var(--shadow-color);
+}
+
+.cg-board-wrapper {
+	position: relative;
+	width: 100%;
+	height: 100%;
+}
+
+.cg-board-wrapper ::ng-deep cg-container {
+	width: 100% !important;
+	height: 100% !important;
+}
+
+.board-square ::ng-deep {
+	cg-board {
+		width: 100% !important;
+		height: 100% !important;
+		display: block !important;
+	}
+
+	.cg-wrap {
+		padding: 0 !important;
+		box-shadow: none !important;
+		border: none !important;
+
+		square.last-move {
+			background-color: rgba(155, 199, 0, 0.35) !important;
+		}
+
+		square.check {
+			background: radial-gradient(
+				ellipse at center,
+				rgba(255, 0, 0, 1) 0%,
+				rgba(231, 0, 0, 1) 25%,
+				rgba(169, 0, 0, 0) 89%,
+				rgba(158, 0, 0, 0) 100%
+			) !important;
+		}
+
+		square.move-dest {
+			background: radial-gradient(
+				transparent 0%,
+				transparent 80%,
+				rgba(18, 118, 55, 0.3) 80%,
+				rgba(18, 118, 55, 0.3) 100%
+			) !important;
+		}
+
+		square.selected {
+			background-color: rgba(18, 118, 55, 0.3) !important;
+		}
+	}
+
+	@each $name,
+		$color
+			in (
+				'orange': var(--accent-orange),
+				'green': var(--accent-green),
+				'blue': var(--accent-blue),
+				'red': var(--accent-red)
+			)
+	{
+		.cg-shapes__brush__#{$name} {
+			line {
+				stroke: $color !important;
+				stroke-opacity: 1 !important;
+			}
+			marker path {
+				fill: $color !important;
+			}
+		}
+	}
+}
+
+.board-square.dests-dot ::ng-deep .cg-wrap {
+	square.move-dest {
+		background: radial-gradient(rgba(18, 118, 55, 0.4) 21%, rgba(0, 0, 0, 0) 22%) !important;
+	}
+
+	square.oc.move-dest {
+		background: radial-gradient(
+			transparent 0%,
+			transparent 80%,
+			rgba(18, 118, 55, 0.3) 80%,
+			rgba(18, 118, 55, 0.3) 100%
+		) !important;
+	}
+}
+
+.panel {
+	flex: 0 0 26rem;
+	display: flex;
+	flex-direction: column;
+	gap: 16px;
+	min-height: 0;
+	padding: 1.25rem;
+	border-left: 1px solid var(--bg-border);
+	background: var(--bg-elevated);
+	box-sizing: border-box;
+	overflow-y: auto;
+}
+
+.status {
+	padding: 14px 16px;
+	border: 1px solid var(--bg-border);
+	border-radius: 8px;
+	font-size: 1.05rem;
+	line-height: 1.5;
+}
+
+.status p {
+	margin: 0;
+}
+
+.status-wrong,
+.status-with-mistakes {
+	border-color: color-mix(in srgb, var(--accent-red) 55%, transparent);
+	background: color-mix(in srgb, var(--accent-red) 8%, transparent);
+}
+
+.status-shown,
+.status-other-line {
+	border-color: color-mix(in srgb, var(--accent-orange) 55%, transparent);
+	background: color-mix(in srgb, var(--accent-orange) 8%, transparent);
+}
+
+.status-clean {
+	border-color: color-mix(in srgb, var(--accent-blue) 55%, transparent);
+	background: color-mix(in srgb, var(--accent-blue) 8%, transparent);
+}
+
+.moves {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 2px 6px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+	font-size: 1.05rem;
+	line-height: 1.7;
+}
+
+.move {
+	display: inline-flex;
+	gap: 3px;
+}
+
+.move-number {
+	color: var(--text-muted);
+}
+
+.move.mine .san {
+	font-weight: 600;
+	color: var(--text-strong);
+}
+
+.move.mistaken .san {
+	color: var(--accent-red);
+}
+
+.repertoire-link {
+	align-self: flex-start;
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	padding: 4px 10px;
+	border-radius: 6px;
+	background: var(--bg-hover);
+	color: var(--text-muted);
+	font-size: 0.85rem;
+	font-weight: 600;
+	text-decoration: none;
+
+	svg {
+		width: 16px;
+		height: 16px;
+		flex-shrink: 0;
+	}
+
+	&:hover {
+		color: var(--glow-blue);
+		text-decoration: none;
+	}
+}
+
+.actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	margin-top: auto;
+}
+
+:host-context(.shell.mobile) {
+	.play {
+		flex-direction: column;
+		height: calc(100dvh - 3.7rem - 1px - env(safe-area-inset-top));
+	}
+
+	.board-pane {
+		flex: 0 0 auto;
+		padding: 0;
+	}
+
+	.board-square {
+		box-shadow: none;
+	}
+
+	.panel {
+		flex: 1 1 auto;
+		gap: 10px;
+		min-height: 9rem;
+		padding: 0.75rem 1rem;
+		border-left: none;
+		border-top: 1px solid var(--bg-border);
+		overflow-y: auto;
+	}
+
+	.status {
+		padding: 10px 12px;
+		font-size: 0.95rem;
+	}
+
+	.moves {
+		font-size: 0.95rem;
+	}
+
+	.actions {
+		position: sticky;
+		bottom: 0;
+		padding-top: 6px;
+		background: var(--bg-elevated);
+	}
+}

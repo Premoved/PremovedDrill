@@ -162,17 +162,17 @@
 					<span class="nav-label">Drill</span>
 				</a>
 				<a
-					routerLink="/history"
+					routerLink="/bucket"
 					routerLinkActive="active"
 					class="nav-item"
 					(mouseenter)="showRailTooltip($event)"
 					(mouseleave)="hideRailTooltip()"
 					(focus)="showRailTooltip($event)"
 					(blur)="hideRailTooltip()"
-					(contextmenu)="onNavContextMenu($event, '/history')"
+					(contextmenu)="onNavContextMenu($event, '/bucket')"
 				>
-					<app-drill-history-logo class="icon logo"></app-drill-history-logo>
-					<span class="nav-label">History</span>
+					<app-drill-bucket-logo class="icon logo"></app-drill-bucket-logo>
+					<span class="nav-label">Bucket</span>
 				</a>
 				<a
 					routerLink="/repertoire"
@@ -186,6 +186,19 @@
 				>
 					<app-drill-rook-logo class="icon logo"></app-drill-rook-logo>
 					<span class="nav-label">Repertoire</span>
+				</a>
+				<a
+					routerLink="/history"
+					routerLinkActive="active"
+					class="nav-item"
+					(mouseenter)="showRailTooltip($event)"
+					(mouseleave)="hideRailTooltip()"
+					(focus)="showRailTooltip($event)"
+					(blur)="hideRailTooltip()"
+					(contextmenu)="onNavContextMenu($event, '/history')"
+				>
+					<app-drill-history-logo class="icon logo"></app-drill-history-logo>
+					<span class="nav-label">History</span>
 				</a>
 
 				<hr class="nav-divider" />

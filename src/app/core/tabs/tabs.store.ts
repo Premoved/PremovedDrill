@@ -10,7 +10,8 @@ import {
 	Router,
 } from '@angular/router';
 
-export type TabSection = 'drill' | 'repertoire' | 'analysis' | 'history' | 'resources' | 'settings' | 'home' | 'other';
+export type TabSection =
+	'drill' | 'bucket' | 'repertoire' | 'analysis' | 'history' | 'resources' | 'settings' | 'home' | 'other';
 
 export interface Tab {
 	readonly id: string;
@@ -25,6 +26,7 @@ const NEW_TAB_URL = '/home';
 const SECTION_LABELS: Readonly<Record<string, string>> = {
 	home: 'Home',
 	drill: 'Drill',
+	bucket: 'Bucket',
 	repertoire: 'Repertoire',
 	analysis: 'Analysis Board',
 	history: 'History',
@@ -468,6 +470,7 @@ export class TabsStore {
 
 const SECTIONS: ReadonlySet<string> = new Set([
 	'drill',
+	'bucket',
 	'repertoire',
 	'analysis',
 	'history',

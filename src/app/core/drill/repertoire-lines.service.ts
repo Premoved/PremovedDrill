@@ -73,8 +73,9 @@ export class RepertoireLinesService {
 		return this.running;
 	}
 
+	/** A drill or bucket made on a cloud collection finds it in the local file paired with it. */
 	group(key: string): RepertoireGroup | null {
-		return this.groups().find((group) => group.collection.key === key) ?? null;
+		return this.groups().find((group) => group.collection.key === key || group.collection.cloudKey === key) ?? null;
 	}
 
 	private async read(scope: string): Promise<void> {
@@ -155,6 +156,7 @@ export class RepertoireLinesService {
 			icon: collection.icon,
 			color: collection.color as RepertoireColor,
 			local: false,
+			cloudKey: null,
 		};
 		const items = await firstValueFrom(this.api.listDetails(collection.id));
 		return this.build(
@@ -182,6 +184,7 @@ export class RepertoireLinesService {
 					icon: file.icon,
 					color: file.color === 'b' ? 'b' : 'w',
 					local: true,
+					cloudKey: file.cloudId === null ? null : `c:${file.cloudId}`,
 				};
 				const details = await this.shelf.details(file.id);
 				const entries = details.map((entry, at) => ({

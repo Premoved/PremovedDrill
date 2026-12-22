@@ -1,0 +1,120 @@
+<div class="play" [class.mobile]="viewport.isMobile()">
+	<div class="board-pane" #boardPane>
+		<div
+			class="board-square"
+			[class.dests-dot]="destStyle() === 'dot'"
+			[style.width.px]="boardSize()"
+			[style.height.px]="boardSize()"
+		>
+			<div class="cg-board-wrapper" #boardEl></div>
+		</div>
+	</div>
+
+	<aside class="panel" aria-label="Line">
+		<ng-content select="[playerHead]"></ng-content>
+
+		<div class="status" [class]="'status status-' + status()" role="status">
+			@switch (status()) {
+				@case ('your-move') {
+					<p>Your move.</p>
+				}
+				@case ('opponent') {
+					<p>The opponent's move.</p>
+				}
+				@case ('wrong') {
+					@if (mode() === 'polish') {
+						<p>
+							@if (lastMistake()?.played; as played) {
+								<strong>{{ played }}</strong> is not the move of this line.
+							} @else {
+								Not the move of this line.
+							}
+							Play <strong>{{ expectedLabel() }}</strong
+							>. The line goes back to Raw.
+						</p>
+					} @else {
+						<p>
+							@if (lastMistake()?.played; as played) {
+								<strong>{{ played }}</strong> is not the move of this line.
+							} @else {
+								Not the move of this line.
+							}
+							Play <strong>{{ expectedLabel() }}</strong> to go on.
+						</p>
+					}
+				}
+				@case ('other-line') {
+					<p>
+						<strong>{{ otherLineMove() }}</strong> is in your repertoire, but this line goes on with another move.
+					</p>
+				}
+				@case ('shown') {
+					@if (mode() === 'polish') {
+						<p>
+							Play <strong>{{ expectedLabel() }}</strong
+							>, the move of this line. The line goes back to Raw.
+						</p>
+					} @else {
+						<p>
+							The move of this line is <strong>{{ expectedLabel() }}</strong
+							>. Play it to go on.
+						</p>
+					}
+				}
+				@case ('corrected') {
+					<p>
+						<strong>{{ expectedLabel() }}</strong> is right. The line goes back to Raw: open the position in your
+						repertoire, or continue with the next line.
+					</p>
+				}
+				@case ('clean') {
+					<p>Line complete.</p>
+				}
+				@case ('with-mistakes') {
+					<p>Line complete with mistakes. Queued for the next round.</p>
+				}
+			}
+		</div>
+
+		@if (repertoireHref(); as href) {
+			<a class="repertoire-link" [href]="href" (click)="openRepertoire($event, href)">
+				<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+					<!-- Boxicons v3.0.8 - https://boxicons.com -->
+					<path
+						d="M19 19H5V5h7V3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2v-7h-2zM14 3v2h3.59l-9.83 9.83 1.41 1.41L19 6.41V10h2V3z"
+					/>
+				</svg>
+				<span>Open this position in your repertoire</span>
+			</a>
+		}
+
+		<ol class="moves" aria-label="Moves played">
+			@for (move of moveList(); track $index) {
+				<li class="move" [class.mine]="move.mine" [class.mistaken]="move.mistaken">
+					@if (move.number.endsWith('.') || $index === 0) {
+						<span class="move-number">{{ move.number }}</span>
+					}
+					<span class="san">{{ move.san }}</span>
+				</li>
+			}
+		</ol>
+
+		<div class="actions">
+			@if (waitingForNext()) {
+				<button type="button" class="primary" (click)="next()">
+					{{ mode() === 'polish' ? 'Continue' : 'Next line' }}
+				</button>
+			} @else {
+				<button
+					type="button"
+					class="secondary"
+					[disabled]="status() === 'opponent' || status() === 'clean' || status() === 'shown'"
+					(click)="showMove()"
+				>
+					Show the move
+				</button>
+			}
+			<button type="button" class="quiet" (click)="stop()">Stop</button>
+		</div>
+	</aside>
+</div>

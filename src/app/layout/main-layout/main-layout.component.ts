@@ -17,6 +17,7 @@ import { ViewportService } from '../../core/layout/viewport.service';
 import { LogoComponent } from '../../shared/logo/logo.component';
 import { DrillAppLogoComponent } from '../../shared/logo/drill-app-logo.component';
 import { DrillBitLogoComponent } from '../../shared/logo/drill-bit-logo.component';
+import { DrillBucketLogoComponent } from '../../shared/logo/drill-bucket-logo.component';
 import { DrillHistoryLogoComponent } from '../../shared/logo/drill-history-logo.component';
 import { DrillRookLogoComponent } from '../../shared/logo/drill-rook-logo.component';
 import { RoyalLogoComponent } from '../../shared/logo/royal-logo.component';
@@ -60,6 +61,7 @@ const NAV_MENU_FOOTPRINT = { width: 176, height: 44 };
 		LogoComponent,
 		DrillAppLogoComponent,
 		DrillBitLogoComponent,
+		DrillBucketLogoComponent,
 		DrillHistoryLogoComponent,
 		DrillRookLogoComponent,
 		RoyalLogoComponent,
